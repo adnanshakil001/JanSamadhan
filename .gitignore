@@ -21,6 +21,13 @@ appsettings.Local.json
 ## Private documentation with credentials
 SYSTEM_DESIGN.md
 
+## Markdown docs — only the root README is tracked
+*.md
+!/README.md
+
+## Redesign working evidence (screenshots, reports, generators, gate notes)
+docs/redesign/
+
 ## User uploads
 wwwroot/uploads/*
 !wwwroot/uploads/comments/
