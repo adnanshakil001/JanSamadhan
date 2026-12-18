@@ -23,7 +23,7 @@ from pathlib import Path
 ITERATIONS = 100_000
 SALT_BYTES = 16
 KEY_BYTES = 32
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 
 def hash_password(password: str) -> str:
@@ -53,8 +53,8 @@ def rotate_admin(db_path: Path, email: str, password: str, name: str = "Administ
         raise ValueError(f"Database file not found: {db_path}")
     if not EMAIL_RE.match(email):
         raise ValueError("Enter a valid admin email address.")
-    if len(password) < 12:
-        raise ValueError("Password must be at least 12 characters.")
+    if not password:
+        raise ValueError("Password cannot be empty.")
     if not name.strip():
         raise ValueError("Admin name cannot be empty.")
 
@@ -119,7 +119,7 @@ def main() -> int:
     db_path = Path(args.db).expanduser().resolve()
 
     email = input("New admin email: ").strip()
-    password = getpass.getpass("New admin password (hidden, 12+ chars): ")
+    password = getpass.getpass("New admin password (hidden): ")
     confirm = getpass.getpass("Confirm new admin password: ")
     if password != confirm:
         print("Passwords do not match. Nothing changed.", file=sys.stderr)

@@ -83,9 +83,8 @@ using (var scope = app.Services.CreateScope())
             var adminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? config["Admin:Password"];
             var adminName = Environment.GetEnvironmentVariable("ADMIN_NAME") ?? config["Admin:Name"] ?? "Administrator";
 
-            // Require credentials from env/config and enforce a minimum password length;
-            // never fall back to a hardcoded default account.
-            if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword) && adminPassword.Length >= 12)
+            // Require credentials from env/config; never fall back to a hardcoded default account.
+            if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
             {
                 db.Admins.Add(new JanSamadhan.Models.Admin
                 {
