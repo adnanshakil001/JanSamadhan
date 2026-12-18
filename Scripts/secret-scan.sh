@@ -22,7 +22,7 @@ rules=(
   "slack-token|xox[baprs]-[A-Za-z0-9-]{10,}"
   "google-api-key|AIza[0-9A-Za-z_-]{35}"
   "url-with-password|(postgres(ql)?|mysql|mssql|sqlserver|mongodb(\\+srv)?)://[^/:[:space:]]+:[^@[:space:]]+@"
-  "connection-string-password|(^|;|[\"'])[[:space:]]*(Password|Pwd)[[:space:]]*=[[:space:]]*[^;\"'[:space:]]{6,}"
+  "connection-string-password|(;|[\"']?(Server|Data Source|Host|User Id|Uid|Initial Catalog)[[:space:]]*=)[^;\"']{0,160}(Password|Pwd)[[:space:]]*=[[:space:]]*[^;\"'[:space:]]{6,}"
   "hardcoded-fallback|(ADMIN_PASSWORD|Admin:Password|adminPassword|password|passwd|secret|api[_-]?key|apikey|token)[^#]{0,120}(\\?\\?|\\|\\|)[[:space:]]*[\"'][^\"'[:space:]]{3,}[\"']"
   "literal-credential|(ADMIN_PASSWORD|adminPassword|password|passwd|pwd|secret|api[_-]?key|apikey|token|client[_-]?secret)[\"']?[[:space:]]*(=|:)[[:space:]]*[\"'][^\"'[:space:]]{4,}[\"']"
 )

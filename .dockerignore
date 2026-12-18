@@ -7,4 +7,18 @@
 **/*.db-shm
 **/*.db-wal
 **/.env*
+appsettings.Development.json
+appsettings.Production.json
+appsettings.Local.json
+*.pfx
+*.p12
+*.pem
+*.key
 
+# Never bake local user/technician uploads, working docs, or repo tooling into images
+wwwroot/uploads/**
+docs/**
+.github/**
+.githooks/**
+Scripts/**
+*.md

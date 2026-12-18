@@ -332,6 +332,7 @@ JanSamadhan implements comprehensive, production-grade security mechanisms:
 * **Hardened Transport & Session Cookies:** Encrypted auth cookies configured with `HttpOnly = true`, `CookieSecurePolicy.Always`, `SameSite = SameSiteMode.Lax`, and 7-day sliding expiration.
 * **Spreadsheet Formula Injection Sanitization:** Cell escaping in CSV/Excel reporting pipelines to neutralize CWE-1236 attacks.
 * **Zero Hardcoded Secrets:** Runtime environment variable injection for production administrator initialization (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, minimum 12 characters; seeding is skipped if either is missing). A pre-commit hook and CI workflow scan for committed credentials; enable the hook locally with `git config core.hooksPath .githooks` (the same scan runs in CI via `Scripts/secret-scan.sh`).
+* **Admin Credential Rotation:** While the app is stopped, run `python Scripts/rotate_admin.py --db <path-to-JanSamadhan.db>` to replace all admin rows with one new credential (password input is hidden; existing rows are backed up locally). Also update `ADMIN_EMAIL`/`ADMIN_PASSWORD` in the host environment, restart with a fresh Data Protection key ring to invalidate old sessions, and never commit the SQLite DB or uploads.
 * **SQL Injection Immunity:** 100% parameterized LINQ queries through Entity Framework Core 8.
 
 ---
