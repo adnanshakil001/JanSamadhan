@@ -1,594 +1,522 @@
 @model JanSamadhan.Models.Complaint
 @inject JanSamadhan.Data.ApplicationDbContext DbContext
 @using Microsoft.EntityFrameworkCore
+@using System.Globalization
+@using JanSamadhan.Models
 @{
-    ViewData["Title"] = $"Complaint #{Model.ComplaintId} — Dispatch & Triage";
+    ViewData["Title"] = $"Case #{Model.ComplaintId} — Admin — JanSamadhan";
 
-    var isFixed = Model.Status == JanSamadhan.Models.ComplaintStatus.Fixed;
-    var isInProgress = Model.Status == JanSamadhan.Models.ComplaintStatus.InProgress;
-    var isPending = Model.Status == JanSamadhan.Models.ComplaintStatus.Pending;
+    var isFixed = Model.Status == ComplaintStatus.Fixed;
+    var isInProgress = Model.Status == ComplaintStatus.InProgress;
+    var isPending = Model.Status == ComplaintStatus.Pending;
 
-    var statusClass = isFixed ? "fixed" : (isInProgress ? "inprogress" : "pending");
+    var statusLabel = isFixed ? "Fixed" : (isInProgress ? "In progress" : "Reported");
+    var statusTone = isFixed ? "fixed" : (isInProgress ? "progress" : "reported");
 
-    var citizenName = Model.User?.Name ?? "Anonymous Citizen";
+    var citizenName = string.IsNullOrWhiteSpace(Model.User?.Name) ? "Anonymous citizen" : Model.User!.Name;
     var citizenInitial = string.IsNullOrWhiteSpace(citizenName) ? "C" : citizenName.Substring(0, 1).ToUpperInvariant();
+    var citizenEmail = Model.User?.Email;
+    var citizenRole = string.IsNullOrWhiteSpace(Model.User?.Role) ? "Citizen" : Model.User!.Role;
 
-    // Server-side pre-fetch active departments and technicians to prevent layout shift
-    var activeDepartments = await DbContext.Departments.Where(d => d.IsActive).OrderBy(d => d.Name).ToListAsync();
-    var departmentTechs = Model.DepartmentId.HasValue 
-        ? await DbContext.Users.Where(u => u.Role == "Technician" && u.DepartmentId == Model.DepartmentId.Value).OrderBy(u => u.Name).ToListAsync()
-        : new List<JanSamadhan.Models.User>();
+    var localCreated = Model.CreatedAt.ToLocalTime();
+    var localUpdated = (Model.UpdatedAt ?? Model.CreatedAt).ToLocalTime();
 
-    var hasPhotos = !string.IsNullOrEmpty(Model.PhotoPath) || (Model.TechnicianPhotos != null && Model.TechnicianPhotos.Any());
+    var step2Complete = Model.DepartmentId.HasValue || isInProgress || isFixed;
+
+    var techPhotos = Model.TechnicianPhotos != null
+        ? Model.TechnicianPhotos.OrderBy(p => p.UploadedAt).ToList()
+        : new List<TechnicianPhoto>();
+    var hasCitizenPhoto = !string.IsNullOrEmpty(Model.PhotoPath);
+    var photoCount = techPhotos.Count + (hasCitizenPhoto ? 1 : 0);
+
+    var hasCoords = Math.Abs(Model.Latitude) > 0.00001 || Math.Abs(Model.Longitude) > 0.00001;
+
+    // Server-side prefetch keeps the dispatch selects stable before any script runs.
+    var activeDepartments = await DbContext.Departments
+        .Where(d => d.IsActive)
+        .OrderBy(d => d.Name)
+        .ToListAsync();
+    var departmentTechs = Model.DepartmentId.HasValue
+        ? await DbContext.Users
+            .Where(u => u.Role == "Technician" && u.DepartmentId == Model.DepartmentId.Value)
+            .OrderBy(u => u.Name)
+            .ToListAsync()
+        : new List<User>();
+
+    string FormatWhen(DateTime local) => local.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
+    var mapTitleJson = System.Text.Json.JsonSerializer.Serialize(Model.ProblemType);
+    var mapAddressJson = System.Text.Json.JsonSerializer.Serialize(string.IsNullOrWhiteSpace(Model.Address) ? "Pinned location" : Model.Address);
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/complaints.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/complaint-details.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin-details.css" asp-append-version="true" />
 }
 
-<!-- Breadcrumb & Header Row (Unified with Citizen Details) -->
-<div class="admin-details-header">
-    <div>
-        <nav class="admin-breadcrumb" aria-label="Breadcrumb">
-            <a href="/Admin"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Admin Dashboard</a>
-            <span aria-hidden="true">&sol;</span>
-            <span class="text-dark fw-semibold">Complaint #@Model.ComplaintId</span>
+<header class="page-header case-header">
+    <div class="page-header__main">
+        <nav class="case-breadcrumb" aria-label="Breadcrumb">
+            <a href="/Admin">Command centre</a>
+            <span class="case-breadcrumb__sep" aria-hidden="true">/</span>
+            <span aria-current="page">Case #@Model.ComplaintId</span>
         </nav>
-        <div class="admin-details-title-row">
-            <h1 class="admin-details-title">Complaint #@Model.ComplaintId: @Model.ProblemType</h1>
-            <span class="status-pill status-pill--@statusClass">@Model.Status</span>
+        <p class="page-header__meta">Case file · Recorded @FormatWhen(localCreated)</p>
+        <div class="case-title-row">
+            <h1 class="page-header__title">#@Model.ComplaintId · @Model.ProblemType</h1>
+            <span class="stamp stamp--@statusTone">@statusLabel</span>
         </div>
+        <p class="page-header__sub">@(Model.Department?.Name ?? "Unassigned department") · @(Model.AssignedToUser?.Name ?? "No crew assigned")</p>
     </div>
-
-    <div class="d-flex align-items-center gap-2">
-        <a href="@Url.Action("Export", "Admin", new { q = Model.ComplaintId.ToString(), format = "pdf" })" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-medium d-inline-flex align-items-center gap-1">
-            <i class="fas fa-file-pdf text-danger" aria-hidden="true"></i> <span>Export PDF</span>
+    <div class="page-header__actions">
+        <a href="@Url.Action("Export", "Admin", new { q = Model.ComplaintId.ToString(), format = "pdf" })" class="btn btn--secondary">
+            <i class="fas fa-file-export" aria-hidden="true"></i>
+            <span>Export case</span>
         </a>
-        <a href="/Admin" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-medium">
-            All Complaints &rarr;
+        <a href="/Admin" class="btn btn--ghost">
+            <span>All cases</span>
         </a>
     </div>
-</div>
+</header>
 
-@if (TempData["ErrorMessage"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
-        <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>@TempData["ErrorMessage"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-}
-
-@if (TempData["SuccessMessage"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
-        <i class="fas fa-circle-check me-2" aria-hidden="true"></i>@TempData["SuccessMessage"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-}
-
-<!-- 4-Stage Horizontal Resolution Stepper -->
-<section class="stepper-card mb-4" aria-label="Grievance Lifecycle Resolution Stepper">
-    <div class="stepper-track">
-        <!-- Step 1: Reported -->
-        <div class="stepper-step is-complete">
-            <div class="stepper-node" aria-hidden="true">
+<ol class="case-stepper" aria-label="Resolution lifecycle">
+    <li class="case-step is-complete">
+        <span class="case-step__node" aria-hidden="true"><i class="fas fa-check"></i></span>
+        <span class="case-step__label">Reported</span>
+        <span class="case-step__sub">@localCreated.ToString("d MMM", CultureInfo.InvariantCulture)</span>
+    </li>
+    <li class="case-step @(step2Complete ? "is-complete" : "is-active")">
+        <span class="case-step__node" aria-hidden="true">
+            @if (step2Complete)
+            {
                 <i class="fas fa-check"></i>
-            </div>
-            <span class="stepper-label">1. Reported</span>
-            <span class="stepper-sublabel">@Model.CreatedAt.ToLocalTime().ToString("MMM dd")</span>
-        </div>
+            }
+            else
+            {
+                <span>2</span>
+            }
+        </span>
+        <span class="case-step__label">Routed</span>
+        <span class="case-step__sub">@(Model.Department?.Name ?? "Awaiting triage")</span>
+    </li>
+    <li class="case-step @(isFixed ? "is-complete" : (isInProgress ? "is-active" : ""))">
+        <span class="case-step__node" aria-hidden="true">
+            @if (isFixed)
+            {
+                <i class="fas fa-check"></i>
+            }
+            else if (isInProgress)
+            {
+                <span>3</span>
+            }
+            else
+            {
+                <span>3</span>
+            }
+        </span>
+        <span class="case-step__label">In field</span>
+        <span class="case-step__sub">@(Model.AssignedToUser?.Name ?? "Not assigned")</span>
+    </li>
+    <li class="case-step @(isFixed ? "is-complete" : "")">
+        <span class="case-step__node" aria-hidden="true">
+            @if (isFixed)
+            {
+                <i class="fas fa-check"></i>
+            }
+            else
+            {
+                <span>4</span>
+            }
+        </span>
+        <span class="case-step__label">Resolved</span>
+        <span class="case-step__sub">@(isFixed ? "Verified fixed" : "Pending")</span>
+    </li>
+</ol>
 
-        <!-- Step 2: Routed & Assigned -->
-        <div class="stepper-step @(Model.DepartmentId.HasValue || isInProgress || isFixed ? "is-complete" : "is-active")">
-            <div class="stepper-node" aria-hidden="true">
-                @if (Model.DepartmentId.HasValue || isInProgress || isFixed)
+<div class="case-layout">
+    <div class="case-main">
+        <section class="case-sheet" aria-labelledby="recordHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Record</p>
+                    <h2 class="case-sheet__title" id="recordHeading">Case details</h2>
+                </div>
+                <span class="case-sheet__meta">Last updated @FormatWhen(localUpdated)</span>
+            </div>
+
+            <dl class="case-facts">
+                <div class="case-fact">
+                    <dt>Category</dt>
+                    <dd>@Model.ProblemType</dd>
+                </div>
+                <div class="case-fact">
+                    <dt>Department</dt>
+                    <dd>@(Model.Department?.Name ?? "Unassigned")</dd>
+                </div>
+                <div class="case-fact">
+                    <dt>Crew</dt>
+                    <dd>@(Model.AssignedToUser?.Name ?? "Unassigned")</dd>
+                </div>
+                <div class="case-fact">
+                    <dt>Reported</dt>
+                    <dd>
+                        <time datetime="@Model.CreatedAt.ToString("o")" title="@FormatWhen(localCreated)">@FormatWhen(localCreated)</time>
+                    </dd>
+                </div>
+                <div class="case-fact case-fact--wide">
+                    <dt>Location</dt>
+                    <dd>
+                        @if (string.IsNullOrWhiteSpace(Model.Address))
+                        {
+                            <span>Pinned on map · @Model.Latitude.ToString("F5", CultureInfo.InvariantCulture), @Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)</span>
+                        }
+                        else
+                        {
+                            <span>@Model.Address</span>
+                        }
+                    </dd>
+                </div>
+            </dl>
+
+            <div class="case-description">
+                <p class="case-kicker">Citizen description</p>
+                <p class="case-description__text">
+                    @(string.IsNullOrWhiteSpace(Model.Description) ? "No description was provided with this report." : Model.Description)
+                </p>
+            </div>
+        </section>
+
+        <section class="case-sheet" aria-labelledby="evidenceHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Evidence</p>
+                    <h2 class="case-sheet__title" id="evidenceHeading">Photographs</h2>
+                </div>
+                <span class="case-sheet__meta">@photoCount @(photoCount == 1 ? "photo" : "photos") on record</span>
+            </div>
+
+            @if (photoCount == 0)
+            {
+                <p class="case-empty">No original or field photos attached to this record.</p>
+            }
+            else
+            {
+                <div class="case-gallery">
+                    @if (hasCitizenPhoto)
+                    {
+                        <button type="button" class="case-photo" onclick="openLightbox(@System.Text.Json.JsonSerializer.Serialize(Model.PhotoPath), 'Citizen report photo')" aria-label="Inspect citizen report photo">
+                            <span class="case-photo__tag case-photo__tag--reported">Citizen report</span>
+                            <img src="@Model.PhotoPath" alt="Citizen reported problem photo" loading="lazy" />
+                            <span class="case-photo__zoom" aria-hidden="true"><i class="fas fa-magnifying-glass-plus"></i></span>
+                        </button>
+                    }
+                    @foreach (var photo in techPhotos)
+                    {
+                        var isPhotoFixed = string.Equals(photo.PhotoType, "Fixed", StringComparison.OrdinalIgnoreCase);
+                        var photoTitle = isPhotoFixed ? "Resolved proof photo" : "In-progress photo";
+                        <button type="button" class="case-photo" onclick="openLightbox(@System.Text.Json.JsonSerializer.Serialize(photo.PhotoPath), @System.Text.Json.JsonSerializer.Serialize(photoTitle))" aria-label="Inspect @photoTitle">
+                            <span class="case-photo__tag @(isPhotoFixed ? "case-photo__tag--fixed" : "case-photo__tag--progress")">@(isPhotoFixed ? "Resolved proof" : "In progress")</span>
+                            <img src="@photo.PhotoPath" alt="@photoTitle" loading="lazy" />
+                            <span class="case-photo__zoom" aria-hidden="true"><i class="fas fa-magnifying-glass-plus"></i></span>
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="case-sheet" aria-labelledby="mapHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Location</p>
+                    <h2 class="case-sheet__title" id="mapHeading">Pinpoint</h2>
+                </div>
+                @if (hasCoords)
                 {
-                    <i class="fas fa-check"></i>
-                }
-                else
-                {
-                    <span>2</span>
+                    <div class="case-map__meta">
+                        <span class="case-coords">@Model.Latitude.ToString("F5", CultureInfo.InvariantCulture), @Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)</span>
+                        <a href="https://maps.google.com/?q=@Model.Latitude.ToString("F5", CultureInfo.InvariantCulture),@Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)" target="_blank" rel="noopener noreferrer" class="case-map__link">
+                            Open in Maps <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </a>
+                    </div>
                 }
             </div>
-            <span class="stepper-label">2. Routed</span>
-            <span class="stepper-sublabel">@(Model.Department != null ? Model.Department.Name : "Awaiting Triage")</span>
-        </div>
+            <div id="complaintMap" class="case-map" role="region" aria-label="Incident pinpoint map"></div>
+            <p class="case-map__empty" id="mapFallback" hidden>No coordinates recorded for this case.</p>
+        </section>
 
-        <!-- Step 3: In Field Repair -->
-        <div class="stepper-step @(isFixed ? "is-complete" : (isInProgress ? "is-active" : ""))">
-            <div class="stepper-node" aria-hidden="true">
-                @if (isFixed)
+        <section class="case-sheet" aria-labelledby="reporterHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Reporter</p>
+                    <h2 class="case-sheet__title" id="reporterHeading">Citizen contact</h2>
+                </div>
+                <span class="case-sheet__meta">@citizenRole</span>
+            </div>
+            <div class="case-reporter">
+                <span class="case-reporter__avatar" aria-hidden="true">@citizenInitial</span>
+                <div class="case-reporter__body">
+                    <p class="case-reporter__name">@citizenName</p>
+                    @if (!string.IsNullOrWhiteSpace(citizenEmail))
+                    {
+                        <p class="case-reporter__email">
+                            <a href="mailto:@citizenEmail">@citizenEmail</a>
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="case-reporter__email">No email recorded</p>
+                    }
+                    <p class="case-reporter__meta">
+                        @(Model.User?.BadgeLevel ?? "Bronze") · @(Model.User?.Points ?? 0) civic points
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <section class="case-sheet" aria-labelledby="timelineHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Audit trail</p>
+                    <h2 class="case-sheet__title" id="timelineHeading">Timeline</h2>
+                </div>
+                <span class="case-sheet__meta" id="commentsCount">Loading</span>
+            </div>
+
+            <form id="commentForm" class="case-note-form" enctype="multipart/form-data">
+                <input type="hidden" id="complaintId" value="@Model.ComplaintId" />
+                <div class="field">
+                    <label for="commentContent">Record a note or public update</label>
+                    <textarea id="commentContent" rows="3" maxlength="1000" required placeholder="Status update, field note, or reply to the citizen"></textarea>
+                </div>
+                <div class="case-note-form__row">
+                    <div class="case-check">
+                        <input type="checkbox" id="visibleToUser" checked />
+                        <label for="visibleToUser">Visible to citizen</label>
+                        <p class="case-check__hint">Uncheck to keep this as an internal admin note.</p>
+                    </div>
+                    <div class="field case-note-form__files">
+                        <label for="attachments">Attach photos or PDF</label>
+                        <input type="file" id="attachments" multiple accept="image/*,.pdf" />
+                    </div>
+                </div>
+                <div class="case-note-form__actions">
+                    <button type="submit" id="submitCommentBtn" class="btn btn--primary">
+                        <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                        <span>Post note</span>
+                    </button>
+                </div>
+            </form>
+
+            <div id="commentsList" class="case-timeline" aria-live="polite">
+                <p class="case-empty">Loading timeline…</p>
+            </div>
+        </section>
+    </div>
+
+    <aside class="case-side" aria-label="Admin actions">
+        <section class="case-sheet case-sheet--dispatch" aria-labelledby="dispatchHeading">
+            <div class="case-sheet__head">
+                <div>
+                    <p class="case-kicker">Triage</p>
+                    <h2 class="case-sheet__title" id="dispatchHeading">Dispatch</h2>
+                </div>
+            </div>
+
+            <div class="case-action-block">
+                <p class="case-kicker">Status</p>
+                @if (isPending)
                 {
-                    <i class="fas fa-check"></i>
+                    <p class="case-action-note">Reported and awaiting triage.</p>
+                    <div class="case-btn-row">
+                        <button type="button" class="btn btn--secondary case-btn-row__btn" onclick="executeStatusUpdate(@Model.ComplaintId, 1)">
+                            <span>Move to in progress</span>
+                        </button>
+                        <button type="button" class="btn btn--primary case-btn-row__btn" onclick="executeStatusUpdate(@Model.ComplaintId, 2)">
+                            <span>Resolve directly</span>
+                        </button>
+                    </div>
                 }
                 else if (isInProgress)
                 {
-                    <i class="fas fa-screwdriver-wrench"></i>
+                    <p class="case-action-note">Crew is on the job.</p>
+                    <button type="button" class="btn btn--primary case-submit" onclick="executeStatusUpdate(@Model.ComplaintId, 2)">
+                        <span>Mark as fixed</span>
+                    </button>
                 }
                 else
                 {
-                    <span>3</span>
+                    <p class="case-action-note case-action-note--done">Resolution recorded. Closed cases stay fixed.</p>
                 }
             </div>
-            <span class="stepper-label">3. In Field</span>
-            <span class="stepper-sublabel">@(Model.AssignedToUser != null ? Model.AssignedToUser.Name : "Not Assigned")</span>
-        </div>
 
-        <!-- Step 4: Resolved & Verified -->
-        <div class="stepper-step @(isFixed ? "is-complete" : "")">
-            <div class="stepper-node" aria-hidden="true">
+            <div class="case-action-block case-action-block--assign">
+                <p class="case-kicker">Assignment</p>
                 @if (isFixed)
                 {
-                    <i class="fas fa-check-double"></i>
-                }
-                else
-                {
-                    <span>4</span>
-                }
-            </div>
-            <span class="stepper-label">4. Resolved</span>
-            <span class="stepper-sublabel">@(isFixed ? "Verified Fixed" : "Pending")</span>
-        </div>
-    </div>
-</section>
-
-<!-- 2-Column Responsive Layout -->
-<div class="admin-details-layout">
-    <!-- ================= LEFT COLUMN: GRIEVANCE INTEL & EVIDENCE ================= -->
-    <div class="admin-details-col">
-        <!-- 1. Core Grievance Info Card -->
-        <div class="admin-card">
-            <div class="admin-card__header">
-                <h2 class="admin-card__title">
-                    <i class="fas fa-file-lines text-primary" aria-hidden="true"></i>
-                    <span>Grievance Dossier</span>
-                </h2>
-                <span class="text-muted small">Submitted @Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy · hh:mm tt")</span>
-            </div>
-            <div class="admin-card__body">
-                <div class="detail-kv-grid mb-3">
-                    <div class="detail-kv-item">
-                        <span class="detail-label">Problem Category</span>
-                        <p class="detail-value fw-semibold text-primary">
-                            <span class="category-pill">
-                                @Model.ProblemType
-                            </span>
-                        </p>
-                    </div>
-                    <div class="detail-kv-item">
-                        <span class="detail-label">Assigned Department</span>
-                        <p class="detail-value fw-semibold">
-                            @(Model.Department?.Name ?? "Unassigned")
-                        </p>
-                    </div>
-                    <div class="detail-kv-item">
-                        <span class="detail-label">Active Field Technician</span>
-                        <p class="detail-value fw-semibold">
-                            @(Model.AssignedToUser?.Name ?? "Unassigned")
-                        </p>
-                    </div>
-                    <div class="detail-kv-item">
-                        <span class="detail-label">Last Updated</span>
-                        <p class="detail-value text-muted">
-                            @(Model.UpdatedAt.HasValue ? Model.UpdatedAt.Value.ToLocalTime().ToString("g") : Model.CreatedAt.ToLocalTime().ToString("g"))
-                        </p>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <span class="detail-label">Reported Incident Location</span>
-                    <p class="detail-value fw-medium d-flex align-items-center gap-1">
-                        <i class="fas fa-location-dot text-danger" aria-hidden="true"></i>
-                        <span>@(string.IsNullOrWhiteSpace(Model.Address) ? "No formal address entered" : Model.Address)</span>
-                    </p>
-                </div>
-
-                <div>
-                    <span class="detail-label">Citizen Description</span>
-                    <div class="detail-description-box">
-                        @(string.IsNullOrWhiteSpace(Model.Description) ? "No detailed description was provided by the citizen." : Model.Description)
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 2. Evidence & Photo Gallery Card -->
-        <div class="admin-card">
-            <div class="admin-card__header">
-                <h2 class="admin-card__title">
-                    <i class="fas fa-camera text-primary" aria-hidden="true"></i>
-                    <span>Photographic Evidence</span>
-                </h2>
-                <span class="text-muted small">
-                    @(hasPhotos ? "Click any photo to inspect full resolution" : "No photos available")
-                </span>
-            </div>
-            <div class="admin-card__body">
-                @if (!hasPhotos)
-                {
-                    <div class="text-center py-4 text-muted">
-                        <i class="fas fa-image fa-2x mb-2 opacity-25" aria-hidden="true"></i>
-                        <p class="mb-0 small">No original or field photos attached to this record.</p>
-                    </div>
-                }
-                else
-                {
-                    <div class="photo-gallery-grid">
-                        @if (!string.IsNullOrEmpty(Model.PhotoPath))
-                        {
-                            <div class="photo-gallery-card" onclick="openLightbox('@Model.PhotoPath', 'Citizen Reported Defect')" title="Original Citizen Upload (Click to zoom)" role="button" tabindex="0">
-                                <span class="photo-gallery-card__badge photo-gallery-card__badge--citizen">
-                                    <i class="fas fa-user me-1" aria-hidden="true"></i> Citizen Report
-                                </span>
-                                <img src="@Model.PhotoPath" alt="Citizen reported problem photo" loading="lazy" />
-                                <div class="photo-zoom-hint">
-                                    <i class="fas fa-magnifying-glass-plus"></i> Zoom
-                                </div>
-                            </div>
-                        }
-
-                        @if (Model.TechnicianPhotos != null)
-                        {
-                            foreach (var photo in Model.TechnicianPhotos.OrderBy(p => p.UploadedAt))
-                            {
-                                var isPhotoFixed = photo.PhotoType == "Fixed";
-                                var badgeClass = isPhotoFixed ? "photo-gallery-card__badge--fixed" : "photo-gallery-card__badge--wip";
-                                var badgeLabel = isPhotoFixed ? "Resolved Proof" : "In-Progress";
-
-                                <div class="photo-gallery-card" onclick="openLightbox('@photo.PhotoPath', '@(isPhotoFixed ? "Resolved Proof Photo" : "In-Progress Inspection Photo")')" title="Field Proof by Technician (Click to zoom)" role="button" tabindex="0">
-                                    <span class="photo-gallery-card__badge @badgeClass">
-                                        <i class="fas @(isPhotoFixed ? "fa-circle-check" : "fa-screwdriver-wrench") me-1" aria-hidden="true"></i>
-                                        @badgeLabel
-                                    </span>
-                                    <img src="@photo.PhotoPath" alt="@photo.PhotoType proof photo" loading="lazy" />
-                                    <div class="photo-zoom-hint">
-                                        <i class="fas fa-magnifying-glass-plus"></i> Zoom
-                                    </div>
-                                </div>
-                            }
-                        }
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- 3. Incident Location Mini-Map Card -->
-        <div class="admin-card">
-            <div class="admin-card__header">
-                <h2 class="admin-card__title">
-                    <i class="fas fa-map-location-dot text-primary" aria-hidden="true"></i>
-                    <span>Geographic Pinpoint</span>
-                </h2>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-light text-muted font-monospace border small">
-                        @Model.Latitude.ToString("F5"), @Model.Longitude.ToString("F5")
-                    </span>
-                    <a href="https://maps.google.com/?q=@Model.Latitude,@Model.Longitude" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" title="Open in Google Maps">
-                        <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </div>
-            <div class="admin-card__body p-0">
-                <div id="complaintMap" class="detail-map-canvas" role="region" aria-label="Incident Pinpoint Map"></div>
-            </div>
-        </div>
-
-        <!-- 4. Citizen Reporter Card -->
-        <div class="admin-card">
-            <div class="admin-card__header">
-                <h2 class="admin-card__title">
-                    <i class="fas fa-address-card text-primary" aria-hidden="true"></i>
-                    <span>Citizen Reporter Contact</span>
-                </h2>
-                <span class="badge bg-light text-muted border text-xs">@(Model.User?.Role ?? "Citizen")</span>
-            </div>
-            <div class="admin-card__body">
-                <div class="citizen-profile-item">
-                    <div class="citizen-avatar" aria-hidden="true">@citizenInitial</div>
-                    <div class="citizen-info">
-                        <div class="citizen-info__name">@citizenName</div>
-                        <div class="citizen-info__email">
-                            <i class="fas fa-envelope text-muted me-1" aria-hidden="true"></i>
-                            <a href="mailto:@(Model.User?.Email)" class="text-decoration-none text-muted">@(Model.User?.Email ?? "No email recorded")</a>
+                    <dl class="case-assign-summary">
+                        <div>
+                            <dt>Department</dt>
+                            <dd>@(Model.Department?.Name ?? "Unassigned")</dd>
                         </div>
-                        <div class="text-muted small mt-1">
-                            <i class="fas fa-medal text-warning me-1" aria-hidden="true"></i>
-                            Level: <strong class="text-dark">@(Model.User?.BadgeLevel ?? "Bronze")</strong> &middot; @(Model.User?.Points ?? 0) Civic Points
+                        <div>
+                            <dt>Crew</dt>
+                            <dd>@(Model.AssignedToUser?.Name ?? "Unassigned")</dd>
                         </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+                    </dl>
 
-        <!-- 5. Audit Trail & Discussion Timeline Card -->
-        <div class="admin-card">
-            <div class="admin-card__header">
-                <h2 class="admin-card__title">
-                    <i class="fas fa-clock-rotate-left text-primary" aria-hidden="true"></i>
-                    <span>Audit Trail &amp; Timeline</span>
-                </h2>
-                <span class="text-muted small" id="commentsCountBadge">Live Activity Stream</span>
-            </div>
-            <div class="admin-card__body">
-                <!-- Post Internal Update / Public Comment Form -->
-                <div class="bg-slate-50 border rounded-3 p-3 mb-4">
-                    <h3 class="h6 fw-bold text-dark mb-2">Record Dispatch Note or Public Update</h3>
-                    <form id="commentForm" enctype="multipart/form-data">
-                        <input type="hidden" id="complaintId" value="@Model.ComplaintId" />
-                        <div class="mb-3">
-                            <textarea class="form-control rounded-3" id="commentContent" rows="3" placeholder="Enter status update, field note, or public reply..." maxlength="1000" required></textarea>
-                        </div>
-                        
-                        <div class="row align-items-center g-2 mb-3">
-                            <div class="col-sm-6">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="visibleToUser" checked>
-                                    <label class="form-check-label small fw-semibold text-dark" for="visibleToUser">
-                                        Visible to citizen &amp; public
-                                    </label>
-                                </div>
-                                <small class="text-muted d-block text-xs">Uncheck to log as an internal admin-only audit note.</small>
-                            </div>
-                            <div class="col-sm-6">
-                                <input type="file" class="form-control form-control-sm rounded-3" id="attachments" multiple accept="image/*,.pdf" title="Attach photos or PDF documentation">
-                            </div>
-                        </div>
-                        
-                        <div class="d-flex justify-content-end">
-                            <button type="submit" id="submitCommentBtn" class="btn btn-primary btn-sm rounded-pill px-4 fw-semibold d-inline-flex align-items-center gap-1">
-                                <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                                <span>Post Note</span>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Timeline Stream List -->
-                <div id="commentsList" class="timeline-stream" role="feed" aria-label="Complaint audit stream">
-                    <div class="text-center py-4 text-muted">
-                        <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
-                        <p class="mb-0 small">Loading timeline entries...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ================= RIGHT COLUMN: ADMIN DISPATCH ACTIONS ================= -->
-    <div class="admin-details-col">
-        <div class="admin-sticky-sidebar">
-            <!-- 1. Triage & Dispatch Action Card -->
-            <div class="admin-card mb-4">
-                <div class="admin-card__header d-flex align-items-center justify-content-between">
-                    <h2 class="admin-card__title">
-                        <i class="fas fa-sliders text-primary" aria-hidden="true"></i>
-                        <span>Admin Dispatch &amp; Triage</span>
-                    </h2>
-                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2 py-1 text-xs">Priority Desk</span>
-                </div>
-                <div class="admin-card__body">
-                    <!-- A. Status Transition Display -->
-                    <div class="mb-4 pb-3 border-bottom">
-                        <span class="detail-label d-block mb-2">Operational Status</span>
-                        
-                        @if (isPending)
-                        {
-                            <div class="status-action-btn-group">
-                                <button type="button" class="status-btn status-btn--inprogress" onclick="executeStatusUpdate(@Model.ComplaintId, 1)">
-                                    <i class="fas fa-play" aria-hidden="true"></i> Move to In Progress
-                                </button>
-                                <button type="button" class="status-btn status-btn--fixed" onclick="executeStatusUpdate(@Model.ComplaintId, 2)">
-                                    <i class="fas fa-circle-check" aria-hidden="true"></i> Resolve Directly
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2 text-xs">
-                                Awaiting initial department triage or field assignment.
-                            </small>
-                        }
-                        else if (isInProgress)
-                        {
-                            <div class="status-action-btn-group">
-                                <button type="button" class="status-btn status-btn--fixed w-100" onclick="executeStatusUpdate(@Model.ComplaintId, 2)">
-                                    <i class="fas fa-check-double" aria-hidden="true"></i> Mark as Fixed &amp; Resolved
-                                </button>
-                            </div>
-                            <small class="text-muted d-block mt-2 text-xs">
-                                Complaint is currently active with field operations.
-                            </small>
-                        }
-                        else
-                        {
-                            <div class="p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 mb-2">
-                                <div class="d-flex align-items-center gap-2 text-success fw-bold">
-                                    <i class="fas fa-circle-check fa-lg" aria-hidden="true"></i>
-                                    <span>Resolution Verified &amp; Closed</span>
-                                </div>
-                                <p class="small text-muted mb-0 mt-1">This grievance ticket has successfully completed its resolution lifecycle.</p>
-                            </div>
-                        }
-                    </div>
-
-                    <!-- B. Department & Technician Routing Form -->
-                    <div>
-                        <span class="detail-label d-block mb-2">Department &amp; Field Routing</span>
-                        @if (isFixed)
-                        {
-                            <div class="mb-3 p-3 bg-slate-50 border rounded-3 small">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-muted">Assigned Department:</span>
-                                    <strong class="text-dark">@(Model.Department?.Name ?? "Public Works")</strong>
-                                </div>
-                                <div class="d-flex justify-content-between">
-                                    <span class="text-muted">Assigned Technician:</span>
-                                    <strong class="text-dark">@(Model.AssignedToUser?.Name ?? "Field Technician")</strong>
-                                </div>
-                            </div>
-
-                            <details class="mb-3">
-                                <summary class="text-muted small fw-semibold py-1" style="cursor: pointer;">
-                                    <i class="fas fa-arrows-rotate me-1 text-primary"></i> Reassign or Update Dispatch
-                                </summary>
-                                <div class="pt-3">
-                                    <form id="inlineAssignmentForm">
-                                        <input type="hidden" id="assignComplaintId" value="@Model.ComplaintId" />
-                                        
-                                        <div class="mb-3">
-                                            <label class="form-label small fw-semibold text-muted mb-1" for="assignDepartment">Target Department</label>
-                                            <select id="assignDepartment" class="form-select rounded-3">
-                                                <option value="">-- Select Department --</option>
-                                                @foreach (var dept in activeDepartments)
-                                                {
-                                                    <option value="@dept.DepartmentId" selected="@(Model.DepartmentId == dept.DepartmentId)">
-                                                        @dept.Name
-                                                    </option>
-                                                }
-                                            </select>
-                                        </div>
-
-                                        <div class="mb-3">
-                                            <label class="form-label small fw-semibold text-muted mb-1" for="assignTechnician">Assigned Technician</label>
-                                            <select id="assignTechnician" class="form-select rounded-3">
-                                                <option value="">-- Select Field Technician --</option>
-                                                @foreach (var tech in departmentTechs)
-                                                {
-                                                    <option value="@tech.UserId" selected="@(Model.AssignedToUserId == tech.UserId)">
-                                                        @tech.Name (@tech.Email)
-                                                    </option>
-                                                }
-                                            </select>
-                                        </div>
-
-                                        <div class="mb-3">
-                                            <label class="form-label small fw-semibold text-muted mb-1" for="assignNote">Dispatch Note</label>
-                                            <textarea id="assignNote" class="form-control rounded-3" rows="2" placeholder="Reassignment reason or priority note..."></textarea>
-                                        </div>
-
-                                        <button type="button" id="btnSaveAssignment" class="btn btn-outline-primary w-100 rounded-pill fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="saveAssignment()">
-                                            <i class="fas fa-truck-fast" aria-hidden="true"></i>
-                                            <span>Update Assignment</span>
-                                        </button>
-                                    </form>
-                                </div>
-                            </details>
-                        }
-                        else
-                        {
+                    <details class="case-disclosure">
+                        <summary>Reassign or update dispatch</summary>
+                        <div class="case-disclosure__body">
                             <form id="inlineAssignmentForm">
                                 <input type="hidden" id="assignComplaintId" value="@Model.ComplaintId" />
-                                
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted mb-1" for="assignDepartment">Target Department</label>
-                                    <select id="assignDepartment" class="form-select rounded-3">
-                                        <option value="">-- Select Department --</option>
+                                <div class="field">
+                                    <label for="assignDepartment">Department</label>
+                                    <select id="assignDepartment">
+                                        <option value="">Select a department</option>
                                         @foreach (var dept in activeDepartments)
                                         {
-                                            <option value="@dept.DepartmentId" selected="@(Model.DepartmentId == dept.DepartmentId)">
-                                                @dept.Name
-                                            </option>
+                                            <option value="@dept.DepartmentId" selected="@(Model.DepartmentId == dept.DepartmentId)">@dept.Name</option>
                                         }
                                     </select>
                                 </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted mb-1" for="assignTechnician">Assigned Technician</label>
-                                    <select id="assignTechnician" class="form-select rounded-3">
-                                        <option value="">-- Select Field Technician --</option>
+                                <div class="field">
+                                    <label for="assignTechnician">Crew</label>
+                                    <select id="assignTechnician">
+                                        <option value="">Select a technician</option>
                                         @foreach (var tech in departmentTechs)
                                         {
-                                            <option value="@tech.UserId" selected="@(Model.AssignedToUserId == tech.UserId)">
-                                                @tech.Name (@tech.Email)
-                                            </option>
+                                            <option value="@tech.UserId" selected="@(Model.AssignedToUserId == tech.UserId)">@tech.Name (@tech.Email)</option>
                                         }
                                     </select>
                                 </div>
-
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-muted mb-1" for="assignNote">Dispatch Instructions Note</label>
-                                    <textarea id="assignNote" class="form-control rounded-3" rows="3" placeholder="Add specific routing instructions or priority details for field technicians..."></textarea>
+                                <div class="field">
+                                    <label for="assignNote">Dispatch note</label>
+                                    <textarea id="assignNote" rows="2" placeholder="Reassignment reason or priority note"></textarea>
                                 </div>
-
-                                <button type="button" id="btnSaveAssignment" class="btn btn-primary w-100 rounded-pill fw-bold py-2 shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="saveAssignment()">
-                                    <i class="fas fa-truck-fast" aria-hidden="true"></i>
-                                    <span>Save &amp; Dispatch Work Order</span>
+                                <button type="button" id="btnSaveAssignment" class="btn btn--primary case-submit" onclick="saveAssignment()">
+                                    <span>Update assignment</span>
                                 </button>
                             </form>
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. Citizen Satisfaction & Rating Card (if rated) -->
-            @if (Model.Rating != null)
-            {
-                <div class="admin-card mb-4 border-warning">
-                    <div class="admin-card__header bg-warning bg-opacity-10">
-                        <h2 class="admin-card__title text-dark">
-                            <i class="fas fa-star text-warning" aria-hidden="true"></i>
-                            <span>Citizen Satisfaction Score</span>
-                        </h2>
-                        <span class="badge bg-warning text-dark fw-bold">Verified Feedback</span>
-                    </div>
-                    <div class="admin-card__body">
-                        <div class="d-flex align-items-center gap-3 mb-2">
-                            <div class="star-display">
-                                @for (int i = 1; i <= 5; i++)
-                                {
-                                    <span class="star-display @(i <= Model.Rating.Score ? "filled" : "")">&#9733;</span>
-                                }
-                            </div>
-                            <span class="fs-5 fw-extrabold text-dark">@Model.Rating.Score / 5</span>
                         </div>
+                    </details>
+                }
+                else
+                {
+                    <form id="inlineAssignmentForm">
+                        <input type="hidden" id="assignComplaintId" value="@Model.ComplaintId" />
+                        <div class="field">
+                            <label for="assignDepartment">Department</label>
+                            <select id="assignDepartment">
+                                <option value="">Select a department</option>
+                                @foreach (var dept in activeDepartments)
+                                {
+                                    <option value="@dept.DepartmentId" selected="@(Model.DepartmentId == dept.DepartmentId)">@dept.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="assignTechnician">Crew</label>
+                            <select id="assignTechnician">
+                                <option value="">Select a technician</option>
+                                @foreach (var tech in departmentTechs)
+                                {
+                                    <option value="@tech.UserId" selected="@(Model.AssignedToUserId == tech.UserId)">@tech.Name (@tech.Email)</option>
+                                }
+                            </select>
+                            <p class="field__hint">Choosing a department reloads its crew list.</p>
+                        </div>
+                        <div class="field">
+                            <label for="assignNote">Dispatch note</label>
+                            <textarea id="assignNote" rows="2" placeholder="Routing instructions or priority note"></textarea>
+                        </div>
+                        <button type="button" id="btnSaveAssignment" class="btn btn--primary case-submit" onclick="saveAssignment()">
+                            <span>Save assignment</span>
+                        </button>
+                    </form>
+                }
+            </div>
+        </section>
 
-                        @if (!string.IsNullOrWhiteSpace(Model.Rating.Comment))
-                        {
-                            <div class="detail-description-box mt-2 fst-italic">
-                                &ldquo;@Model.Rating.Comment&rdquo;
-                            </div>
-                        }
-                        <small class="text-muted d-block mt-2">
-                            Submitted on @Model.Rating.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")
-                        </small>
+        @if (Model.Rating != null)
+        {
+            <section class="case-sheet case-sheet--rating" aria-labelledby="ratingHeading">
+                <div class="case-sheet__head">
+                    <div>
+                        <p class="case-kicker">Feedback</p>
+                        <h2 class="case-sheet__title" id="ratingHeading">Citizen rating</h2>
                     </div>
+                    <span class="case-sheet__meta">@Model.Rating.CreatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
                 </div>
-            }
-        </div>
-    </div>
+                <p class="case-rating__score">
+                    <span class="case-rating__stars" aria-hidden="true">
+                        @for (var i = 1; i <= 5; i++)
+                        {
+                            <span class="@(i <= Model.Rating.Score ? "is-filled" : "")">&#9733;</span>
+                        }
+                    </span>
+                    <span class="case-rating__value">@Model.Rating.Score / 5</span>
+                </p>
+                @if (!string.IsNullOrWhiteSpace(Model.Rating.Comment))
+                {
+                    <blockquote class="case-rating__quote">@Model.Rating.Comment</blockquote>
+                }
+            </section>
+        }
+    </aside>
 </div>
 
-<!-- In-Page Apple Frosted Lightbox Modal -->
-<div id="adminLightboxModal" class="modal fade" tabindex="-1" aria-hidden="true" style="background: var(--scrim);">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background: var(--paper-raised);">
-            <div class="modal-header border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
-                <h5 class="modal-title fw-bold text-dark fs-6 d-flex align-items-center gap-2" id="adminLightboxTitle">
-                    <i class="fas fa-camera text-primary"></i>
-                    <span>Photo Inspection</span>
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-2 text-center bg-black bg-opacity-5">
-                <img id="adminLightboxImg" src="" alt="Full resolution evidence" class="img-fluid rounded-3" style="max-height: 75vh; object-fit: contain; width: 100%;" />
-            </div>
-            <div class="modal-footer border-top py-2 px-4 justify-content-between">
-                <span class="text-muted small">High-Resolution Photographic Dossier</span>
-                <a id="adminLightboxDirectLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-                    <i class="fas fa-arrow-up-right-from-square me-1"></i> Open Raw
-                </a>
-            </div>
-        </div>
+<dialog id="adminLightbox" class="case-lightbox" aria-labelledby="adminLightboxTitle">
+    <div class="case-lightbox__head">
+        <h2 class="case-lightbox__title" id="adminLightboxTitle">Photo</h2>
+        <button type="button" class="case-lightbox__close" data-lightbox-close aria-label="Close photo">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
     </div>
-</div>
+    <div class="case-lightbox__body">
+        <img id="adminLightboxImg" src="" alt="Full-resolution evidence" />
+    </div>
+    <div class="case-lightbox__foot">
+        <a id="adminLightboxLink" href="#" target="_blank" rel="noopener noreferrer">
+            <span>Open original</span>
+            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+    </div>
+</dialog>
 
 @section Scripts {
 <script>
+    function openLightbox(url, title) {
+        if (!url) return;
+        const dialog = document.getElementById('adminLightbox');
+        const img = document.getElementById('adminLightboxImg');
+        const link = document.getElementById('adminLightboxLink');
+        const heading = document.getElementById('adminLightboxTitle');
+        if (!dialog || typeof dialog.showModal !== 'function') {
+            window.open(url, '_blank', 'noopener');
+            return;
+        }
+        img.src = url;
+        img.alt = title || 'Full-resolution evidence';
+        link.href = url;
+        heading.textContent = title || 'Photo';
+        dialog.showModal();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        const dialog = document.getElementById('adminLightbox');
+        if (dialog) {
+            const closeBtn = dialog.querySelector('[data-lightbox-close]');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function () { dialog.close(); });
+            }
+            dialog.addEventListener('click', function (e) {
+                if (e.target === dialog) dialog.close();
+            });
+        }
+
         initPinpointMap();
         loadTimelineComments();
         setupDepartmentChangeListener();
 
-        // Wire comment form submit
         const commentForm = document.getElementById('commentForm');
         if (commentForm) {
             commentForm.addEventListener('submit', function (e) {
@@ -598,180 +526,147 @@
         }
     });
 
-    // 1. Lightbox Trigger
-    function openLightbox(url, title) {
-        if (!url) return;
-        document.getElementById('adminLightboxImg').src = url;
-        document.getElementById('adminLightboxTitle').innerHTML = '<i class="fas fa-camera text-primary"></i> <span>' + (title || 'Photo Inspection') + '</span>';
-        document.getElementById('adminLightboxDirectLink').href = url;
-        const modal = new bootstrap.Modal(document.getElementById('adminLightboxModal'));
-        modal.show();
-    }
-
-    // 2. Initialize Leaflet Pinpoint Map
     function initPinpointMap() {
-        const lat = @Model.Latitude;
-        const lng = @Model.Longitude;
+        const mapEl = document.getElementById('complaintMap');
+        const fallback = document.getElementById('mapFallback');
+        const lat = @Model.Latitude.ToString("0.######", CultureInfo.InvariantCulture);
+        const lng = @Model.Longitude.ToString("0.######", CultureInfo.InvariantCulture);
 
-        if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
+        if (!mapEl) return;
+
+        if (typeof L === 'undefined' || isNaN(lat) || isNaN(lng) || (Math.abs(lat) < 0.00001 && Math.abs(lng) < 0.00001)) {
+            mapEl.hidden = true;
+            if (fallback) fallback.hidden = false;
             return;
         }
 
-        const map = L.map('complaintMap', {
+        const map = L.map(mapEl, {
             zoomControl: true,
             scrollWheelZoom: false
         }).setView([lat, lng], 15);
 
-        // OpenStreetMap Free & Reliable Tile Server (No API Key Required)
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
 
-        const customPinIcon = L.divIcon({
-            className: 'custom-leaflet-pin',
-            html: `
-                <div style="
-                    width: 34px;
-                    height: 34px;
-                    background: var(--vermilion);
-                    border: 3px solid var(--paper-raised);
-                    border-radius: 50%;
-                    box-shadow: var(--shadow-md);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: var(--paper-raised);
-                    font-size: 15px;
-                ">
-                    <i class="fas fa-location-dot"></i>
-                </div>
-            `,
-            iconSize: [34, 34],
-            iconAnchor: [17, 17]
+        const pinIcon = L.divIcon({
+            className: 'case-map-pin',
+            html: '<i class="fas fa-location-dot" aria-hidden="true"></i>',
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
         });
 
-        const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(map);
-        marker.bindPopup(`
-            <div style="font-family: inherit; font-size: 13px; line-height: 1.4;">
-                <strong style="color: var(--ink);">@Model.ProblemType</strong>
-                <p style="margin: 4px 0 0 0; color: var(--ink-3);">@(Model.Address ?? "Reported Pinpoint")</p>
-            </div>
-        `).openPopup();
+        const popup = document.createElement('div');
+        popup.className = 'case-map-popup';
+        const popupTitle = document.createElement('strong');
+        popupTitle.textContent = @Html.Raw(mapTitleJson);
+        const popupAddress = document.createElement('span');
+        popupAddress.textContent = @Html.Raw(mapAddressJson);
+        popup.appendChild(popupTitle);
+        popup.appendChild(popupAddress);
 
-        setTimeout(function () {
-            map.invalidateSize();
-        }, 250);
+        L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(popup).openPopup();
 
-        window.addEventListener('resize', function () {
-            map.invalidateSize();
+        window.setTimeout(function () { map.invalidateSize(); }, 250);
+        window.addEventListener('resize', function () { map.invalidateSize(); });
+    }
+
+    function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
         });
     }
 
-    // 3. Load Timeline Comments
+    function safeUrl(value) {
+        const url = String(value || '');
+        return /^(\/|https?:\/\/)/i.test(url) ? url : '#';
+    }
+
+    function formatWhen(value) {
+        if (!value) return '';
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return '';
+        return date.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
     function loadTimelineComments() {
+        const container = document.getElementById('commentsList');
         $.get('/Comment/GetComments', { complaintId: @Model.ComplaintId })
             .done(function (response) {
-                if (response.success) {
-                    renderTimelineComments(response.comments);
+                if (response && response.success) {
+                    renderTimelineComments(response.comments || []);
+                } else {
+                    $('#commentsCount').text('Unavailable');
+                    container.innerHTML = '<p class="case-empty">Could not load the timeline.</p>';
                 }
             })
             .fail(function () {
-                $('#commentsList').html('<p class="text-danger small text-center py-3">Could not load comments stream.</p>');
+                $('#commentsCount').text('Unavailable');
+                if (container) container.innerHTML = '<p class="case-empty">Could not load the timeline.</p>';
             });
     }
 
     function renderTimelineComments(comments) {
-        const container = $('#commentsList');
-        container.empty();
+        const container = document.getElementById('commentsList');
+        const countEl = document.getElementById('commentsCount');
+        if (!container) return;
 
         if (!comments || comments.length === 0) {
-            container.append(`
-                <div class="text-center py-4 text-muted">
-                    <i class="fas fa-comments fa-2x mb-2 opacity-25" aria-hidden="true"></i>
-                    <p class="mb-0 small">No audit notes or comments posted yet.</p>
-                </div>
-            `);
-            $('#commentsCountBadge').text('0 entries');
+            container.innerHTML = '<p class="case-empty">No notes on this case yet.</p>';
+            if (countEl) countEl.textContent = '0 notes';
             return;
         }
 
-        $('#commentsCountBadge').text(`${comments.length} ${comments.length === 1 ? 'entry' : 'entries'}`);
+        if (countEl) countEl.textContent = comments.length + (comments.length === 1 ? ' note' : ' notes');
 
-        comments.forEach(function (c) {
-            const isInternal = !c.visibleToUser;
-            const role = (c.authorRole || 'User').toLowerCase();
-            const avatarClass = role === 'admin' ? 'timeline-entry__avatar--admin' : (role === 'technician' ? 'timeline-entry__avatar--technician' : '');
-            const initial = c.authorName ? c.authorName.charAt(0).toUpperCase() : 'U';
-            const bubbleClass = isInternal ? 'timeline-entry__bubble--internal' : '';
-
-            let attachmentHtml = '';
+        const html = comments.map(function (c) {
+            const isInternal = c.visibleToUser === false;
+            let attachments = '';
             if (c.attachments && c.attachments.length > 0) {
-                attachmentHtml = '<div class="timeline-attachment-grid">';
-                c.attachments.forEach(function (att) {
-                    const isImg = att.contentType && att.contentType.startsWith('image/');
-                    if (isImg) {
-                        attachmentHtml += `
-                            <a href="${att.filePath}" target="_blank" rel="noopener noreferrer" class="timeline-attachment-pill">
-                                <i class="fas fa-image text-primary" aria-hidden="true"></i>
-                                <span>${att.fileName || 'Photo'}</span>
-                            </a>
-                        `;
-                    } else {
-                        attachmentHtml += `
-                            <a href="${att.filePath}" target="_blank" rel="noopener noreferrer" class="timeline-attachment-pill">
-                                <i class="fas fa-file-pdf text-danger" aria-hidden="true"></i>
-                                <span>${att.fileName || 'Document'}</span>
-                            </a>
-                        `;
-                    }
-                });
-                attachmentHtml += '</div>';
+                attachments = '<div class="case-timeline__attachments">' + c.attachments.map(function (att) {
+                    const isImg = att.contentType && String(att.contentType).indexOf('image/') === 0;
+                    const icon = isImg ? 'fa-image' : 'fa-file-pdf';
+                    return '<a class="case-attachment" href="' + esc(safeUrl(att.filePath)) + '" target="_blank" rel="noopener noreferrer">' +
+                        '<i class="fas ' + icon + '" aria-hidden="true"></i>' +
+                        '<span>' + esc(att.fileName || (isImg ? 'Photo' : 'Document')) + '</span>' +
+                        '</a>';
+                }).join('') + '</div>';
             }
+            return '<article class="case-timeline__entry' + (isInternal ? ' is-internal' : '') + '">' +
+                '<div class="case-timeline__head">' +
+                    '<span class="case-timeline__author">' + esc(c.authorName || 'Staff') + '</span>' +
+                    '<span class="case-timeline__role">' + esc(c.authorRole || 'User') + '</span>' +
+                    (isInternal ? '<span class="case-timeline__flag">Internal</span>' : '') +
+                    '<time class="case-timeline__time" datetime="' + esc(c.createdAt || '') + '">' + esc(formatWhen(c.createdAt)) + '</time>' +
+                '</div>' +
+                '<p class="case-timeline__text">' + esc(c.content || '').replace(/\n/g, '<br />') + '</p>' +
+                attachments +
+            '</article>';
+        }).join('');
 
-            container.append(`
-                <div class="timeline-entry" role="article">
-                    <div class="timeline-entry__avatar ${avatarClass}" aria-hidden="true">${initial}</div>
-                    <div class="timeline-entry__bubble ${bubbleClass}">
-                        <div class="timeline-entry__meta">
-                            <div class="timeline-entry__author">
-                                <span class="fw-bold">${c.authorName || 'Staff'}</span>
-                                <span class="badge bg-light text-muted border text-xs">${c.authorRole || 'User'}</span>
-                                ${isInternal ? '<span class="badge bg-warning text-dark text-xs"><i class="fas fa-lock me-1"></i>Internal Note</span>' : ''}
-                            </div>
-                            <span class="timeline-entry__time">${new Date(c.createdAt).toLocaleString()}</span>
-                        </div>
-                        <div class="timeline-entry__content">${escapeHtml(c.content)}</div>
-                        ${attachmentHtml}
-                    </div>
-                </div>
-            `);
-        });
+        container.innerHTML = html;
     }
 
-    function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-
-    // 4. Submit Timeline Comment
     function submitTimelineComment() {
-        const content = $('#commentContent').val().trim();
+        const contentEl = document.getElementById('commentContent');
+        const content = contentEl ? contentEl.value.trim() : '';
         if (!content) return;
 
         const btn = $('#submitCommentBtn');
-        btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Posting...');
+        const originalHtml = btn.html();
+        btn.prop('disabled', true).text('Posting…');
 
         const formData = new FormData();
         formData.append('complaintId', $('#complaintId').val());
         formData.append('content', content);
         formData.append('visibleToUser', $('#visibleToUser').is(':checked'));
 
-        const files = $('#attachments')[0].files;
-        for (let i = 0; i < files.length; i++) {
-            formData.append('attachments', files[i]);
+        const fileInput = document.getElementById('attachments');
+        if (fileInput && fileInput.files) {
+            for (let i = 0; i < fileInput.files.length; i += 1) {
+                formData.append('attachments', fileInput.files[i]);
+            }
         }
 
         $.ajax({
@@ -781,72 +676,69 @@
             processData: false,
             contentType: false,
             success: function (response) {
-                btn.prop('disabled', false).html('<i class="fas fa-paper-plane" aria-hidden="true"></i> Post Note');
-                if (response.success) {
-                    $('#commentContent').val('');
-                    $('#attachments').val('');
-                    window.showToast('Note posted successfully.', 'success');
+                btn.prop('disabled', false).html(originalHtml);
+                if (response && response.success) {
+                    contentEl.value = '';
+                    if (fileInput) fileInput.value = '';
+                    if (window.showToast) window.showToast('Note posted.', 'success');
                     loadTimelineComments();
                 } else {
-                    window.showToast(response.message || 'Error posting comment.', 'error');
+                    if (window.showToast) window.showToast((response && response.message) || 'Could not post the note.', 'error');
                 }
             },
             error: function () {
-                btn.prop('disabled', false).html('<i class="fas fa-paper-plane" aria-hidden="true"></i> Post Note');
-                window.showToast('Server error occurred while submitting note.', 'error');
+                btn.prop('disabled', false).html(originalHtml);
+                if (window.showToast) window.showToast('Could not post the note. Try again.', 'error');
             }
         });
     }
 
-    // 5. Status Transition Execution
     function executeStatusUpdate(complaintId, status) {
-        if (!confirm('Are you sure you want to transition this complaint status?')) {
-            return;
-        }
+        if (!confirm('Change the status of this case?')) return;
 
         $.post('/Admin/UpdateStatus', { id: complaintId, status: status })
             .done(function () {
-                window.showToast('Status updated successfully.', 'success');
-                setTimeout(() => window.location.reload(), 300);
+                if (window.showToast) window.showToast('Status updated.', 'success');
+                window.setTimeout(function () { window.location.reload(); }, 300);
             })
             .fail(function () {
-                window.showToast('Could not update status. Please verify permissions.', 'error');
+                if (window.showToast) window.showToast('Could not update the status.', 'error');
             });
     }
 
-    // 6. Dynamic Department Technicians Dropdown
     function setupDepartmentChangeListener() {
         $('#assignDepartment').on('change', function () {
             const deptId = $(this).val();
             const techSelect = $('#assignTechnician');
 
             if (!deptId) {
-                techSelect.html('<option value="">-- Select Field Technician --</option>');
+                techSelect.html('<option value="">Select a technician</option>');
                 return;
             }
 
-            techSelect.html('<option value="">Loading technicians...</option>');
+            techSelect.html('<option value="">Loading technicians…</option>');
             $.get('/Admin/GetTechniciansByDepartment', { departmentId: deptId })
                 .done(function (technicians) {
-                    techSelect.html('<option value="">-- Select Field Technician --</option>');
+                    techSelect.html('<option value="">Select a technician</option>');
                     if (technicians && technicians.length > 0) {
                         technicians.forEach(function (tech) {
-                            techSelect.append(`<option value="${tech.userId}">${tech.name} (${tech.email})</option>`);
+                            const option = $('<option></option>').val(tech.userId).text(tech.name + ' (' + tech.email + ')');
+                            techSelect.append(option);
                         });
                     } else {
                         techSelect.append('<option value="" disabled>No technicians in this department</option>');
                     }
                 })
                 .fail(function () {
-                    techSelect.html('<option value="">Error loading technicians</option>');
+                    techSelect.html('<option value="">Could not load technicians</option>');
                 });
         });
     }
 
-    // 7. Save & Dispatch Assignment
     function saveAssignment() {
         const btn = $('#btnSaveAssignment');
-        btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Saving...');
+        const originalHtml = btn.html();
+        btn.prop('disabled', true).text('Saving…');
 
         const payload = {
             id: $('#assignComplaintId').val(),
@@ -857,17 +749,17 @@
 
         $.post('/Admin/Assign', payload)
             .done(function (res) {
-                btn.prop('disabled', false).html('<i class="fas fa-truck-fast" aria-hidden="true"></i> Save &amp; Dispatch Work Order');
-                if (res.success) {
-                    window.showToast('Assignment dispatched successfully.', 'success');
-                    setTimeout(() => window.location.reload(), 400);
+                btn.prop('disabled', false).html(originalHtml);
+                if (res && res.success) {
+                    if (window.showToast) window.showToast('Assignment saved.', 'success');
+                    window.setTimeout(function () { window.location.reload(); }, 400);
                 } else {
-                    window.showToast(res.message || 'Failed to dispatch assignment.', 'error');
+                    if (window.showToast) window.showToast((res && res.message) || 'Could not save the assignment.', 'error');
                 }
             })
             .fail(function () {
-                btn.prop('disabled', false).html('<i class="fas fa-truck-fast" aria-hidden="true"></i> Save &amp; Dispatch Work Order');
-                window.showToast('Error occurred while dispatching assignment.', 'error');
+                btn.prop('disabled', false).html(originalHtml);
+                if (window.showToast) window.showToast('Could not save the assignment.', 'error');
             });
     }
 </script>

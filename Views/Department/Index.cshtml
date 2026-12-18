@@ -1,164 +1,452 @@
 ﻿@model IEnumerable<JanSamadhan.Models.Complaint>
+@inject JanSamadhan.Data.ApplicationDbContext DbContext
+@using Microsoft.EntityFrameworkCore
+@using System.Globalization
+@using System.Security.Claims
+@using JanSamadhan.Models
+@functions {
+    public static string AgeText(DateTime createdAt)
+    {
+        var created = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc);
+        var span = DateTime.UtcNow - created;
+        if (span.TotalMinutes < 1) return "now";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}m";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours}h";
+        return $"{(int)span.TotalDays}d";
+    }
+
+    public static string StatusLabel(ComplaintStatus status) =>
+        status == ComplaintStatus.InProgress ? "In progress" :
+        status == ComplaintStatus.Fixed ? "Fixed" : "Reported";
+
+    public static string StatusTone(ComplaintStatus status) =>
+        status == ComplaintStatus.InProgress ? "progress" :
+        status == ComplaintStatus.Fixed ? "fixed" : "reported";
+}
 @{
-    ViewData["Title"] = "Department Queue";
+    ViewData["Title"] = "Department queue — JanSamadhan";
+
+    var complaints = Model.ToList();
+    var deptName = ViewBag.DepartmentName as string ?? "Department";
+    var todayLabel = DateTime.Now.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    var pendingCount = (int)(ViewBag.TotalPending ?? complaints.Count(c => c.Status == ComplaintStatus.Pending));
+    var inProgressCount = (int)(ViewBag.TotalInProgress ?? complaints.Count(c => c.Status == ComplaintStatus.InProgress));
+    var fixedCount = (int)(ViewBag.TotalFixed ?? complaints.Count(c => c.Status == ComplaintStatus.Fixed));
+    var totalAll = pendingCount + inProgressCount + fixedCount;
+
+    // Proof gate: a Fixed proof photo must exist before a case can be closed.
+    var complaintIds = complaints.Select(c => c.ComplaintId).ToList();
+    var proofIds = new HashSet<int>();
+    if (complaintIds.Count > 0)
+    {
+        var withProof = await DbContext.TechnicianPhotos.AsNoTracking()
+            .Where(p => complaintIds.Contains(p.ComplaintId) && p.PhotoType == "Fixed")
+            .Select(p => p.ComplaintId)
+            .Distinct()
+            .ToListAsync();
+        foreach (var id in withProof)
+        {
+            proofIds.Add(id);
+        }
+    }
+
+    // Real crew options for this department; the controller exposes no technician-list endpoint.
+    var currentUserIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    int.TryParse(currentUserIdClaim, out var currentUserId);
+    var managerDepartmentId = await DbContext.Users.AsNoTracking()
+        .Where(u => u.UserId == currentUserId)
+        .Select(u => u.DepartmentId)
+        .FirstOrDefaultAsync();
+
+    var technicians = new List<User>();
+    if (managerDepartmentId.HasValue)
+    {
+        technicians = await DbContext.Users.AsNoTracking()
+            .Where(u => u.Role == "Technician" && u.DepartmentId == managerDepartmentId.Value)
+            .OrderBy(u => u.Name)
+            .Select(u => new User { UserId = u.UserId, Name = u.Name })
+            .ToListAsync();
+    }
 }
 
-<h2>@ViewBag.DepartmentName - Department Queue</h2>
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-dashboard.css" asp-append-version="true" />
+}
 
-<div class="row mb-3">
-    <div class="col">
-        <div class="card text-bg-danger"><div class="card-body">Pending: @ViewBag.TotalPending</div></div>
+<header class="page-header ops-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Department operations · @todayLabel</p>
+        <h1 class="page-header__title">Department queue</h1>
+        <p class="page-header__sub">@deptName · the queue, the load, and the oldest case.</p>
     </div>
-    <div class="col">
-        <div class="card text-bg-warning"><div class="card-body">In Progress: @ViewBag.TotalInProgress</div></div>
+    <div class="page-header__actions">
+        <a href="/Map/AdminMap" class="btn btn--secondary">
+            <i class="fas fa-map-location-dot" aria-hidden="true"></i>
+            <span>Open map</span>
+        </a>
     </div>
-    <div class="col">
-        <div class="card text-bg-success"><div class="card-body">Fixed: @ViewBag.TotalFixed</div></div>
-    </div>
-</div>
+</header>
 
-<div class="table-responsive">
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>Created</th>
-                <th>User</th>
-                <th>Type</th>
-                <th>Address</th>
-                <th>Status</th>
-                <th>Assigned To</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var c in Model)
-            {
-                var statusClass = c.Status == JanSamadhan.Models.ComplaintStatus.Pending ? "pending" : c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "inprogress" : "fixed";
-                <tr>
-                    <td>@c.CreatedAt.ToLocalTime().ToString("g")</td>
-                    <td>@c.User?.Name</td>
-                    <td>@c.ProblemType</td>
-                    <td>@c.Address</td>
-                    <td><span class="badge status-badge @statusClass">@c.Status</span></td>
-                    <td>@c.AssignedToUser?.Name</td>
-                    <td>
-                        <div class="d-flex gap-1">
-                            <a href="@Url.Action("Details", "Complaint", new { id = c.ComplaintId })" class="btn btn-sm btn-outline-primary">View</a>
-                            @if (c.Status == JanSamadhan.Models.ComplaintStatus.Pending)
-                            {
-                                <button class="btn btn-sm btn-warning" onclick="updateStatus(@c.ComplaintId, 1)">Mark In Progress</button>
-                            }
-                            @if (c.Status == JanSamadhan.Models.ComplaintStatus.InProgress)
-                            {
-                                <button class="btn btn-sm btn-success" onclick="updateStatus(@c.ComplaintId, 2)">Mark Fixed</button>
-                            }
-                            <button class="btn btn-sm btn-info" onclick="assignComplaint(@c.ComplaintId)">Assign</button>
-                        </div>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
+<dl class="ops-ledger" aria-label="Department case totals">
+    <div class="ops-ledger__cell">
+        <dt class="ops-ledger__label">On record</dt>
+        <dd class="ops-ledger__value">@totalAll.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+    <div class="ops-ledger__cell">
+        <dt class="ops-ledger__label">Reported</dt>
+        <dd class="ops-ledger__value">@pendingCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+    <div class="ops-ledger__cell">
+        <dt class="ops-ledger__label">In progress</dt>
+        <dd class="ops-ledger__value">@inProgressCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+    <div class="ops-ledger__cell">
+        <dt class="ops-ledger__label">Fixed</dt>
+        <dd class="ops-ledger__value">@fixedCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+</dl>
 
-<!-- Assignment Modal -->
-<div class="modal fade" id="assignmentModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Assign Complaint</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="assignmentForm">
-                    <input type="hidden" id="assignmentComplaintId" />
-                    <div class="mb-3">
-                        <label class="form-label">Assigned To</label>
-                        <select class="form-select" id="assignedToUserId">
-                            <option value="">Select Technician</option>
-                            <!-- Options will be loaded via AJAX -->
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Note</label>
-                        <textarea class="form-control" id="assignmentNote" rows="3"></textarea>
-                    </div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="submitAssignment()">Assign</button>
-            </div>
+<section class="ops-registry" aria-labelledby="deptQueueHeading">
+    <div class="ops-registry__head">
+        <div>
+            <p class="ops-panel__meta">Queue</p>
+            <h2 class="ops-panel__title" id="deptQueueHeading">@deptName cases</h2>
         </div>
+        <p class="ops-registry__count">@complaints.Count @(complaints.Count == 1 ? "case" : "cases")</p>
+    </div>
+
+    @if (complaints.Count == 0)
+    {
+        <div class="ops-empty">
+            <p class="ops-empty__line">The queue is clear.</p>
+            <a href="/Map/AdminMap" class="btn btn--secondary">View the map</a>
+        </div>
+    }
+    else
+    {
+        <div class="tabs-record ops-tabs" role="tablist" aria-label="Filter queue by status">
+            <button type="button" role="tab" data-dept-filter="all" aria-selected="true" class="is-active" tabindex="0">
+                <span>All</span>
+                <span class="tabs-record__count">@totalAll</span>
+            </button>
+            <button type="button" role="tab" data-dept-filter="Pending" aria-selected="false" tabindex="-1">
+                <span>Reported</span>
+                <span class="tabs-record__count">@pendingCount</span>
+            </button>
+            <button type="button" role="tab" data-dept-filter="InProgress" aria-selected="false" tabindex="-1">
+                <span>In progress</span>
+                <span class="tabs-record__count">@inProgressCount</span>
+            </button>
+            <button type="button" role="tab" data-dept-filter="Fixed" aria-selected="false" tabindex="-1">
+                <span>Fixed</span>
+                <span class="tabs-record__count">@fixedCount</span>
+            </button>
+        </div>
+
+        <table class="table-record ops-table dept-table" id="deptTable">
+            <caption class="visually-hidden">@deptName queue</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="ops-col--case">Case</th>
+                    <th scope="col" class="ops-col--created">Created</th>
+                    <th scope="col" class="ops-col--citizen">Citizen</th>
+                    <th scope="col" class="ops-col--category">Category</th>
+                    <th scope="col" class="ops-col--location">Location</th>
+                    <th scope="col" class="ops-col--status">Status</th>
+                    <th scope="col" class="ops-col--crew">Crew</th>
+                    <th scope="col" class="ops-col--age">Age</th>
+                    <th scope="col" class="ops-col--actions"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody id="deptTableBody">
+                @foreach (var c in complaints)
+                {
+                    var localCreated = c.CreatedAt.ToLocalTime();
+                    var detailsUrl = Url.Action("Details", "Complaint", new { id = c.ComplaintId }) ?? $"/Complaint/Details/{c.ComplaintId}";
+                    var hasProof = proofIds.Contains(c.ComplaintId);
+                    <tr data-status="@c.Status">
+                        <th scope="row" class="is-id ops-col--case ops-cell--case">
+                            <a class="ops-case-link" href="@detailsUrl" aria-label="Open case #@c.ComplaintId">#@c.ComplaintId</a>
+                        </th>
+                        <td class="ops-col--created">
+                            <time datetime="@c.CreatedAt.ToString("o")" title="@localCreated.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)">@localCreated.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture)</time>
+                        </td>
+                        <td class="ops-col--citizen">
+                            <span class="ops-cell__primary">@(c.User?.Name ?? "Anonymous")</span>
+                        </td>
+                        <td class="ops-col--category">
+                            <span class="ops-cell__primary">@c.ProblemType</span>
+                            @if (!string.IsNullOrWhiteSpace(c.Department?.Name))
+                            {
+                                <span class="ops-cell__sub">@c.Department.Name</span>
+                            }
+                        </td>
+                        <td class="ops-col--location">
+                            <span class="ops-cell__clip" title="@(string.IsNullOrWhiteSpace(c.Address) ? "Location pinned on map" : c.Address)">@(string.IsNullOrWhiteSpace(c.Address) ? "Pinned on map" : c.Address)</span>
+                        </td>
+                        <td class="ops-col--status">
+                            <span class="stamp stamp--@StatusTone(c.Status)">@StatusLabel(c.Status)</span>
+                        </td>
+                        <td class="ops-col--crew">
+                            <span class="ops-cell__clip" title="@(c.AssignedToUser?.Name ?? "Unassigned")">@(c.AssignedToUser?.Name ?? "Unassigned")</span>
+                        </td>
+                        <td class="ops-col--age">
+                            <time class="ops-age" datetime="@c.CreatedAt.ToString("o")" title="@localCreated.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)">@AgeText(c.CreatedAt)</time>
+                        </td>
+                        <td class="ops-col--actions ops-cell--actions">
+                            <div class="dept-actions">
+                                @if (c.Status == ComplaintStatus.Pending)
+                                {
+                                    <button type="button" class="dept-action btn btn--secondary" onclick="updateStatus(@c.ComplaintId, 1, this)" title="Start work" aria-label="Start work on case #@c.ComplaintId">
+                                        <i class="fas fa-play" aria-hidden="true"></i>
+                                        <span class="dept-action__label">Start work</span>
+                                    </button>
+                                }
+                                else if (c.Status == ComplaintStatus.InProgress)
+                                {
+                                    if (hasProof)
+                                    {
+                                        <button type="button" class="dept-action btn btn--primary" onclick="updateStatus(@c.ComplaintId, 2, this)" title="Mark fixed" aria-label="Mark case #@c.ComplaintId fixed">
+                                            <i class="fas fa-check" aria-hidden="true"></i>
+                                            <span class="dept-action__label">Mark fixed</span>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="dept-action btn btn--secondary" disabled aria-disabled="true" title="A fixed proof photo is required before closing" aria-label="Mark case #@c.ComplaintId fixed — disabled until proof is uploaded">
+                                            <i class="fas fa-check" aria-hidden="true"></i>
+                                            <span class="dept-action__label">Mark fixed</span>
+                                        </button>
+                                    }
+                                }
+                                @if (c.Status != ComplaintStatus.Fixed)
+                                {
+                                    <button type="button" class="dept-action dept-action--assign btn" onclick="assignComplaint(@c.ComplaintId, this)" title="Assign crew" aria-label="Assign case #@c.ComplaintId to a crew">
+                                        <i class="fas fa-user-plus" aria-hidden="true"></i>
+                                        <span class="dept-action__label">Assign</span>
+                                    </button>
+                                }
+                            </div>
+                            @if (c.Status == ComplaintStatus.InProgress && !hasProof)
+                            {
+                                <span class="dept-proof-note">Proof needed</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+<div class="sheet-modal" id="assignmentModal" role="dialog" aria-modal="true" aria-labelledby="assignmentTitle" aria-describedby="assignmentDesc" hidden>
+    <div class="sheet-modal__scrim" data-assign-close></div>
+    <div class="sheet-modal__sheet" role="document">
+        <div class="sheet-modal__head">
+            <div>
+                <p class="sheet-modal__meta">Department dispatch · @deptName</p>
+                <h2 class="sheet-modal__title" id="assignmentTitle">Assign case <span id="assignmentCaseId"></span></h2>
+            </div>
+            <button type="button" class="sheet-modal__close" data-assign-close aria-label="Close assignment dialog">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <p class="sheet-modal__case" id="assignmentDesc">Choose a crew member and add a note for the record.</p>
+        <form id="assignmentForm">
+            <input type="hidden" id="assignmentComplaintId" />
+            <div class="sheet-modal__body">
+                <div class="field">
+                    <label for="assignedToUserId">Crew</label>
+                    @if (technicians.Count > 0)
+                    {
+                        <select id="assignedToUserId">
+                            <option value="">Select a technician</option>
+                            @foreach (var tech in technicians)
+                            {
+                                <option value="@tech.UserId">@tech.Name</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <select id="assignedToUserId" disabled>
+                            <option value="">No technicians in this department</option>
+                        </select>
+                        <p class="field__hint">No technicians are registered to @deptName yet. You can still record a dispatch note.</p>
+                    }
+                </div>
+                <div class="field">
+                    <label for="assignmentNote">Note</label>
+                    <textarea id="assignmentNote" rows="3" maxlength="500" placeholder="Instructions or context for the crew"></textarea>
+                </div>
+            </div>
+            <div class="sheet-modal__foot">
+                <button type="button" class="btn btn--ghost" data-assign-close>Cancel</button>
+                <button type="submit" class="btn btn--primary" id="submitAssignmentBtn">Assign</button>
+            </div>
+        </form>
     </div>
 </div>
 
 @section Scripts {
 <script>
-    $(document).ready(function() {
-        loadTechnicians();
-    });
+    (function () {
+        let assignmentTrigger = null;
 
-    function updateStatus(complaintId, status) {
-        $.post('/Department/UpdateStatus', { id: complaintId, status: status })
-            .done(function() {
-                location.reload();
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('assignmentModal');
+            const form = document.getElementById('assignmentForm');
+
+            // Status tabs filter the rendered rows; the server stays the source of truth.
+            const tabs = Array.prototype.slice.call(document.querySelectorAll('[data-dept-filter]'));
+            const rows = Array.prototype.slice.call(document.querySelectorAll('#deptTableBody tr[data-status]'));
+
+            function activateTab(tab) {
+                const filter = tab.getAttribute('data-dept-filter');
+                tabs.forEach(function (t) {
+                    const active = t === tab;
+                    t.classList.toggle('is-active', active);
+                    t.setAttribute('aria-selected', active ? 'true' : 'false');
+                    t.tabIndex = active ? 0 : -1;
+                });
+                rows.forEach(function (row) {
+                    row.hidden = !(filter === 'all' || row.getAttribute('data-status') === filter);
+                });
+            }
+
+            tabs.forEach(function (tab, index) {
+                tab.addEventListener('click', function () { activateTab(tab); });
+                tab.addEventListener('keydown', function (e) {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        const next = tabs[(index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+                        next.focus();
+                        activateTab(next);
+                    }
+                });
             });
-    }
 
-    function assignComplaint(complaintId) {
-        $('#assignmentComplaintId').val(complaintId);
-        $('#assignmentModal').modal('show');
-    }
+            if (modal) {
+                modal.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        closeAssignmentModal();
+                        return;
+                    }
+                    if (e.key !== 'Tab') return;
 
-    function loadTechnicians() {
-        // This would typically load from an API endpoint
-        // For now, we'll use static data
-        const technicians = [
-            { id: 1, name: 'John Smith' },
-            { id: 2, name: 'Jane Doe' },
-            { id: 3, name: 'Mike Johnson' }
-        ];
-        
-        const select = $('#assignedToUserId');
-        technicians.forEach(tech => {
-            select.append(`<option value="${tech.id}">${tech.name}</option>`);
+                    const focusable = getFocusable(modal);
+                    if (focusable.length === 0) {
+                        e.preventDefault();
+                        return;
+                    }
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (e.shiftKey) {
+                        if (document.activeElement === first || !modal.contains(document.activeElement)) {
+                            e.preventDefault();
+                            last.focus();
+                        }
+                    } else if (document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                });
+
+                modal.querySelectorAll('[data-assign-close]').forEach(function (el) {
+                    el.addEventListener('click', function () { closeAssignmentModal(); });
+                });
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    submitAssignment();
+                });
+            }
         });
-    }
 
-    function submitAssignment() {
-        const formData = {
-            id: $('#assignmentComplaintId').val(),
-            assignedToUserId: $('#assignedToUserId').val() || null,
-            note: $('#assignmentNote').val()
-        };
-        
-        $.post('/Department/Assign', formData)
-            .done(function() {
-                $('#assignmentModal').modal('hide');
-                location.reload();
+        function getFocusable(root) {
+            const selector = 'a[href], button:not([disabled]), textarea:not([disabled]), select:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])';
+            return Array.prototype.slice.call(root.querySelectorAll(selector)).filter(function (el) {
+                return el.offsetParent !== null;
             });
-    }
+        }
+
+        function assignComplaint(complaintId, trigger) {
+            const modal = document.getElementById('assignmentModal');
+            if (!modal) return;
+
+            assignmentTrigger = trigger || document.activeElement;
+            document.getElementById('assignmentComplaintId').value = complaintId;
+            document.getElementById('assignmentCaseId').textContent = '#' + complaintId;
+            document.getElementById('assignmentNote').value = '';
+            const crewSelect = document.getElementById('assignedToUserId');
+            if (crewSelect && !crewSelect.disabled) crewSelect.value = '';
+
+            modal.hidden = false;
+            document.body.classList.add('ops-body-lock');
+
+            const focusables = getFocusable(modal);
+            const preferred = (crewSelect && !crewSelect.disabled) ? crewSelect : focusables[0];
+            if (preferred) preferred.focus();
+        }
+
+        function closeAssignmentModal() {
+            const modal = document.getElementById('assignmentModal');
+            if (!modal || modal.hidden) return;
+
+            modal.hidden = true;
+            document.body.classList.remove('ops-body-lock');
+
+            if (assignmentTrigger && document.contains(assignmentTrigger)) {
+                assignmentTrigger.focus();
+            }
+            assignmentTrigger = null;
+        }
+
+        function submitAssignment() {
+            const btn = $('#submitAssignmentBtn');
+            if (btn.prop('disabled')) return;
+
+            const originalLabel = btn.text();
+            btn.prop('disabled', true).text('Assigning…');
+
+            const formData = {
+                id: $('#assignmentComplaintId').val(),
+                assignedToUserId: $('#assignedToUserId').val() || null,
+                note: $('#assignmentNote').val()
+            };
+
+            $.post('/Department/Assign', formData)
+                .done(function () {
+                    closeAssignmentModal();
+                    location.reload();
+                })
+                .fail(function () {
+                    btn.prop('disabled', false).text(originalLabel);
+                    if (window.showToast) window.showToast('Could not assign this case. Try again.', 'error');
+                });
+        }
+
+        function updateStatus(complaintId, status, trigger) {
+            if (trigger) trigger.disabled = true;
+
+            $.post('/Department/UpdateStatus', { id: complaintId, status: status })
+                .done(function () {
+                    location.reload();
+                })
+                .fail(function () {
+                    if (trigger) trigger.disabled = false;
+                    if (window.showToast) window.showToast('Could not update the case status. Try again.', 'error');
+                });
+        }
+
+        // Expose handlers used by inline row buttons.
+        window.assignComplaint = assignComplaint;
+        window.updateStatus = updateStatus;
+        window.closeAssignmentModal = closeAssignmentModal;
+    })();
 </script>
-
-<style>
-.status-badge {
-    font-size: 0.8em;
-}
-
-.status-badge.pending {
-    background-color: var(--status-pending-solid);
-    color: var(--paper-raised);
-}
-
-.status-badge.inprogress {
-    background-color: var(--status-inprogress-solid);
-    color: var(--paper-raised);
-}
-
-.status-badge.fixed {
-    background-color: var(--status-fixed-solid);
-    color: var(--paper-raised);
-}
-</style>
 }

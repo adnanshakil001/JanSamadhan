@@ -1,337 +1,324 @@
 @model IEnumerable<JanSamadhan.Models.User>
+@using System.Globalization
+@functions {
+    public static string JsString(string? value) => System.Text.Json.JsonSerializer.Serialize(value ?? string.Empty);
+
+    public static string RoleLabel(string? role) =>
+        role == "Technician" ? "Technician" : role == "Admin" ? "Admin" : "Citizen";
+}
 @{
-    ViewData["Title"] = "User Role Management - JanSamadhan";
-    ViewData["FullWidth"] = true;
+    ViewData["Title"] = "Roles and technicians — JanSamadhan";
 
     var totalUsers = ViewBag.TotalUsers as int? ?? Model.Count();
     var techCount = ViewBag.TechnicianCount as int? ?? Model.Count(u => u.Role == "Technician");
     var citizenCount = ViewBag.RegularUserCount as int? ?? Model.Count(u => u.Role == "User");
+
+    var currentRole = ViewBag.Role as string;
+    var departmentId = ViewBag.DepartmentId;
+    var q = ViewBag.Q as string;
+    var sortBy = ViewBag.SortBy as string ?? "Name";
+    var sortOrder = ViewBag.SortOrder as string ?? "asc";
+    var users = Model.ToList();
+
+    string SortUrl(string column) =>
+        Url.Action("Index", new
+        {
+            role = currentRole,
+            departmentId,
+            q,
+            sortBy = column,
+            sortOrder = sortBy == column && sortOrder == "asc" ? "desc" : "asc"
+        }) ?? "/Role";
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/roles-technicians.css" asp-append-version="true" />
 }
 
-<div class="container-fluid px-3 px-md-4 py-4">
-    <!-- Header Row -->
-    <div class="role-header-row">
+<header class="page-header role-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">People · Access</p>
+        <h1 class="page-header__title">Roles &amp; technicians</h1>
+        <p class="page-header__sub">Who signs in, what role they hold, and the department they answer to.</p>
+    </div>
+    <div class="page-header__actions">
+        <a href="/Admin/CreateTechnician" class="btn btn--primary">
+            <i class="fas fa-user-plus" aria-hidden="true"></i>
+            <span>New technician</span>
+        </a>
+        <button type="button" class="btn btn--secondary" onclick="showBulkUpdateModal()">
+            <i class="fas fa-users-gear" aria-hidden="true"></i>
+            <span>Bulk update</span>
+        </button>
+        <a href="/Admin" class="btn btn--ghost">
+            <span>Command centre</span>
+        </a>
+    </div>
+</header>
+
+<dl class="people-ledger" aria-label="Account totals">
+    <div class="people-ledger__cell">
+        <dt class="people-ledger__label">On record</dt>
+        <dd class="people-ledger__value">@totalUsers.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+    <div class="people-ledger__cell">
+        <dt class="people-ledger__label">Technicians</dt>
+        <dd class="people-ledger__value">@techCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+    <div class="people-ledger__cell">
+        <dt class="people-ledger__label">Citizens</dt>
+        <dd class="people-ledger__value">@citizenCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
+    </div>
+</dl>
+
+<form method="get" action="/Role" class="people-filters" role="search" aria-label="Filter accounts">
+    <div class="field">
+        <label for="roleFilter">Role</label>
+        <select id="roleFilter" name="role">
+            <option value="">All roles</option>
+            <option value="User" selected="@(currentRole == "User")">Citizen</option>
+            <option value="Technician" selected="@(currentRole == "Technician")">Technician</option>
+        </select>
+    </div>
+    <div class="field">
+        <label for="departmentFilter">Department</label>
+        <select id="departmentFilter" name="departmentId">
+            <option value="">All departments</option>
+            @foreach (var dept in ViewBag.Departments)
+            {
+                <option value="@dept.DepartmentId" selected="@((int?)departmentId == (int)dept.DepartmentId)">@dept.Name</option>
+            }
+        </select>
+    </div>
+    <div class="field people-filters__search">
+        <label for="searchQuery">Search</label>
+        <input type="search" id="searchQuery" name="q" value="@q" placeholder="Name or email" />
+    </div>
+    <div class="people-filters__actions">
+        <button type="submit" class="btn btn--secondary">
+            <i class="fas fa-filter" aria-hidden="true"></i>
+            <span>Filter</span>
+        </button>
+        <a href="/Role" class="btn btn--ghost">Reset</a>
+    </div>
+</form>
+
+<section class="role-registry" aria-labelledby="roleRegistryHeading">
+    <div class="role-registry__head">
         <div>
-            <h1 class="role-title">User Role Management</h1>
-            <p class="role-subtitle">Manage municipal workforce permissions, department assignments, and citizen access</p>
+            <p class="role-section__meta">Registry</p>
+            <h2 class="role-section__title" id="roleRegistryHeading">Accounts</h2>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="/Admin/CreateTechnician" class="btn btn-success fw-semibold d-inline-flex align-items-center gap-2 shadow-sm">
-                <i class="fas fa-user-plus" aria-hidden="true"></i>
-                <span>Add Technician</span>
-            </a>
-            <button type="button" class="btn btn-primary fw-semibold d-inline-flex align-items-center gap-2" onclick="showBulkUpdateModal()">
-                <i class="fas fa-users-gear" aria-hidden="true"></i>
-                <span>Bulk Update</span>
-            </button>
-            <a href="/Admin" class="btn btn-outline-secondary fw-semibold d-inline-flex align-items-center gap-1">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                <span>Admin Dashboard</span>
-            </a>
+        <div class="role-registry__meta">
+            <span class="role-selected">Selected · <strong id="selectedCount">0</strong></span>
+            <span class="role-count">@users.Count @(users.Count == 1 ? "account" : "accounts")</span>
         </div>
     </div>
 
-    @if (TempData["ErrorMessage"] != null)
+    @if (users.Count == 0)
     {
-        <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
-            <i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>@TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <div class="role-empty">
+            <p class="role-empty__line">No accounts match these filters.</p>
+            <a href="/Role" class="btn btn--secondary">Clear filters</a>
         </div>
     }
-
-    @if (TempData["SuccessMessage"] != null)
+    else
     {
-        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
-            <i class="fas fa-circle-check me-2" aria-hidden="true"></i>@TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
+        <table class="table-record role-table">
+            <caption class="visually-hidden">User accounts on record</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="role-col--check">
+                        <input type="checkbox" id="selectAll" class="role-checkbox" aria-label="Select all users" onchange="toggleAllCheckboxes()" />
+                    </th>
+                    <th scope="col" class="role-col--user">
+                        <a href="@SortUrl("Name")">
+                            <span>Account</span>
+                            @if (sortBy == "Name") { <span aria-hidden="true">@(sortOrder == "asc" ? "↑" : "↓")</span> }
+                        </a>
+                    </th>
+                    <th scope="col" class="role-col--role">
+                        <a href="@SortUrl("Role")">
+                            <span>Role</span>
+                            @if (sortBy == "Role") { <span aria-hidden="true">@(sortOrder == "asc" ? "↑" : "↓")</span> }
+                        </a>
+                    </th>
+                    <th scope="col" class="role-col--dept">
+                        <a href="@SortUrl("Department")">
+                            <span>Department</span>
+                            @if (sortBy == "Department") { <span aria-hidden="true">@(sortOrder == "asc" ? "↑" : "↓")</span> }
+                        </a>
+                    </th>
+                    <th scope="col" class="role-col--civic">
+                        <a href="@SortUrl("Points")">
+                            <span>Civic engagement</span>
+                            @if (sortBy == "Points") { <span aria-hidden="true">@(sortOrder == "asc" ? "↑" : "↓")</span> }
+                        </a>
+                    </th>
+                    <th scope="col" class="role-col--actions"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in users)
+                {
+                    var isTech = user.Role == "Technician";
+                    var isAdmin = user.Role == "Admin";
+                    var tagClass = isTech ? "role-tag--technician" : (isAdmin ? "role-tag--admin" : "role-tag--citizen");
+                    var initial = string.IsNullOrWhiteSpace(user.Name) ? "U" : user.Name.Substring(0, 1).ToUpperInvariant();
 
-    <!-- 1. KPI Metric Summary Cards -->
-    <section class="role-kpi-grid" aria-label="User Base Statistics">
-        <div class="role-kpi-card role-kpi-card--primary">
-            <div>
-                <span class="role-kpi-card__label">Total User Accounts</span>
-                <p class="role-kpi-card__value">@totalUsers.ToString("N0")</p>
-            </div>
-            <div class="role-kpi-card__icon" aria-hidden="true">
-                <i class="fas fa-users"></i>
-            </div>
-        </div>
-
-        <div class="role-kpi-card role-kpi-card--success">
-            <div>
-                <span class="role-kpi-card__label">Field Technicians</span>
-                <p class="role-kpi-card__value">@techCount.ToString("N0")</p>
-            </div>
-            <div class="role-kpi-card__icon" aria-hidden="true">
-                <i class="fas fa-screwdriver-wrench"></i>
-            </div>
-        </div>
-
-        <div class="role-kpi-card role-kpi-card--info">
-            <div>
-                <span class="role-kpi-card__label">Registered Citizens</span>
-                <p class="role-kpi-card__value">@citizenCount.ToString("N0")</p>
-            </div>
-            <div class="role-kpi-card__icon" aria-hidden="true">
-                <i class="fas fa-user-check"></i>
-            </div>
-        </div>
-    </section>
-
-    <!-- 2. Search & Filter Card -->
-    <div class="role-filter-card">
-        <form method="get" action="/Role" class="row g-3 align-items-end">
-            <div class="col-12 col-sm-6 col-md-3">
-                <label class="form-label small fw-semibold text-muted mb-1" for="roleFilter">Filter by Role</label>
-                <select id="roleFilter" class="form-select rounded-3" name="role">
-                    <option value="">All Roles</option>
-                    <option value="User" selected="@(ViewBag.Role == "User")">Citizen (User)</option>
-                    <option value="Technician" selected="@(ViewBag.Role == "Technician")">Technician</option>
-                </select>
-            </div>
-            <div class="col-12 col-sm-6 col-md-3">
-                <label class="form-label small fw-semibold text-muted mb-1" for="departmentFilter">Department</label>
-                <select id="departmentFilter" class="form-select rounded-3" name="departmentId">
-                    <option value="">All Departments</option>
-                    @foreach (var dept in ViewBag.Departments)
-                    {
-                        <option value="@dept.DepartmentId" selected="@(ViewBag.DepartmentId == dept.DepartmentId)">
-                            @dept.Name
-                        </option>
-                    }
-                </select>
-            </div>
-            <div class="col-12 col-sm-6 col-md-4">
-                <label class="form-label small fw-semibold text-muted mb-1" for="searchQuery">Search Name or Email</label>
-                <input type="text" id="searchQuery" class="form-control rounded-3" name="q" value="@ViewBag.Q" placeholder="Type user name or email address...">
-            </div>
-            <div class="col-12 col-sm-6 col-md-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary w-100 rounded-3 fw-semibold d-inline-flex align-items-center justify-content-center gap-1">
-                    <i class="fas fa-filter" aria-hidden="true"></i> Filter
-                </button>
-                <a href="/Role" class="btn btn-outline-secondary rounded-3 px-3" title="Clear all filters">Reset</a>
-            </div>
-        </form>
-    </div>
-
-    <!-- 3. User Registry Table Card -->
-    <div class="role-table-card">
-        <div class="role-table-header">
-            <div class="d-flex align-items-center gap-3">
-                <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                    <i class="fas fa-users-viewfinder text-primary" aria-hidden="true"></i>
-                    <span>User Accounts Registry</span>
-                </h2>
-                <span class="badge bg-light text-muted border text-xs">@Model.Count() records shown</span>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="text-muted small">Selected: <strong id="selectedCount" class="text-dark">0</strong></span>
-                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold" onclick="showBulkUpdateModal()">
-                    Bulk Action
-                </button>
-            </div>
-        </div>
-
-        <div class="table-responsive">
-            <table class="role-table mb-0">
-                <thead>
-                    <tr>
-                        <th style="width: 48px;" class="text-center">
-                            <input type="checkbox" id="selectAll" class="role-checkbox" aria-label="Select all users" onchange="toggleAllCheckboxes()" />
-                        </th>
-                        <th scope="col">
-                            <a href="@Url.Action("Index", new { role = ViewBag.Role, departmentId = ViewBag.DepartmentId, q = ViewBag.Q, sortBy = "Name", sortOrder = ViewBag.SortBy == "Name" && ViewBag.SortOrder == "asc" ? "desc" : "asc" })">
-                                User Details @if (ViewBag.SortBy == "Name") { <i class="fas fa-sort-@(ViewBag.SortOrder == "asc" ? "up" : "down")" aria-hidden="true"></i> }
-                            </a>
-                        </th>
-                        <th scope="col">
-                            <a href="@Url.Action("Index", new { role = ViewBag.Role, departmentId = ViewBag.DepartmentId, q = ViewBag.Q, sortBy = "Role", sortOrder = ViewBag.SortBy == "Role" && ViewBag.SortOrder == "asc" ? "desc" : "asc" })">
-                                Role @if (ViewBag.SortBy == "Role") { <i class="fas fa-sort-@(ViewBag.SortOrder == "asc" ? "up" : "down")" aria-hidden="true"></i> }
-                            </a>
-                        </th>
-                        <th scope="col">
-                            <a href="@Url.Action("Index", new { role = ViewBag.Role, departmentId = ViewBag.DepartmentId, q = ViewBag.Q, sortBy = "Department", sortOrder = ViewBag.SortBy == "Department" && ViewBag.SortOrder == "asc" ? "desc" : "asc" })">
-                                Department @if (ViewBag.SortBy == "Department") { <i class="fas fa-sort-@(ViewBag.SortOrder == "asc" ? "up" : "down")" aria-hidden="true"></i> }
-                            </a>
-                        </th>
-                        <th scope="col">
-                            <a href="@Url.Action("Index", new { role = ViewBag.Role, departmentId = ViewBag.DepartmentId, q = ViewBag.Q, sortBy = "Points", sortOrder = ViewBag.SortBy == "Points" && ViewBag.SortOrder == "asc" ? "desc" : "asc" })">
-                                Civic Engagement @if (ViewBag.SortBy == "Points") { <i class="fas fa-sort-@(ViewBag.SortOrder == "asc" ? "up" : "down")" aria-hidden="true"></i> }
-                            </a>
-                        </th>
-                        <th scope="col" class="text-end pe-4">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.Any())
-                    {
-                        <tr>
-                            <td colspan="6" class="text-center py-5 text-muted">
-                                <i class="fas fa-user-slash fa-3x mb-3 text-muted opacity-50" aria-hidden="true"></i>
-                                <p class="mb-0 fw-semibold">No users found matching current filters.</p>
-                                <small class="text-muted">Try adjusting search parameters or clearing filters.</small>
-                            </td>
-                        </tr>
-                    }
-                    @foreach (var user in Model)
-                    {
-                        var isTech = user.Role == "Technician";
-                        var isAdmin = user.Role == "Admin";
-                        var roleClass = isTech ? "role-pill--technician" : (isAdmin ? "role-pill--admin" : "role-pill--citizen");
-                        var avatarClass = isTech ? "user-avatar--technician" : (isAdmin ? "user-avatar--admin" : "");
-                        var initial = string.IsNullOrWhiteSpace(user.Name) ? "U" : user.Name.Substring(0, 1).ToUpperInvariant();
-
-                        <tr data-user-id="@user.UserId">
-                            <td class="text-center">
-                                <input type="checkbox" class="role-checkbox user-checkbox" value="@user.UserId" aria-label="Select user @user.Name" onchange="updateSelectAllState()" />
-                            </td>
-                            <td>
-                                <div class="user-cell">
-                                    <div class="user-avatar @avatarClass" aria-hidden="true">@initial</div>
-                                    <div class="user-meta">
-                                        <div class="user-name">@user.Name</div>
-                                        <div class="user-email">@user.Email</div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="role-pill @roleClass">@user.Role</span>
-                            </td>
-                            <td class="small text-muted">
-                                @(user.Department?.Name ?? "—")
-                            </td>
-                            <td>
-                                <span class="badge bg-light text-dark border px-2 py-1">
-                                    <i class="fas fa-medal text-warning me-1" aria-hidden="true"></i>
-                                    @user.Points.ToString("N0") pts · @(user.BadgeLevel ?? "Bronze")
+                    <tr data-user-id="@user.UserId">
+                        <td class="role-col--check">
+                            <input type="checkbox" class="role-checkbox user-checkbox" value="@user.UserId" aria-label="Select @user.Name" onchange="updateSelectAllState()" />
+                        </td>
+                        <td class="role-col--user">
+                            <div class="user-cell">
+                                <span class="user-avatar" aria-hidden="true">@initial</span>
+                                <span class="user-meta">
+                                    <span class="user-name">@user.Name</span>
+                                    <span class="user-email">@user.Email</span>
                                 </span>
-                            </td>
-                            <td class="text-end pe-4">
-                                <div class="d-inline-flex align-items-center gap-1">
-                                    <button type="button" class="action-btn-circle" title="Edit Role &amp; Department" aria-label="Edit role for @user.Name" onclick="editRole(@user.UserId, '@user.Role', '@(user.DepartmentId?.ToString() ?? "")')">
-                                        <i class="fas fa-pen-to-square" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" class="action-btn-circle is-danger" title="Delete User Account" aria-label="Delete account for @user.Name" onclick="deleteUser(@user.UserId, '@user.Name')">
-                                        <i class="fas fa-trash-can" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
+                            </div>
+                        </td>
+                        <td class="role-col--role">
+                            <span class="role-tag @tagClass">@RoleLabel(user.Role)</span>
+                        </td>
+                        <td class="role-col--dept">
+                            <span class="role-dept">@(user.Department?.Name ?? "—")</span>
+                        </td>
+                        <td class="role-col--civic">
+                            <span class="role-points">@user.Points.ToString("N0", CultureInfo.InvariantCulture)</span>
+                            <span class="role-badge">@(user.BadgeLevel ?? "Bronze")</span>
+                        </td>
+                        <td class="role-col--actions">
+                            <div class="role-actions">
+                                <button type="button" class="role-action" title="Edit role and department" aria-label="Edit role for @user.Name" onclick="editRole(@user.UserId, @JsString(user.Role), @JsString(user.DepartmentId?.ToString() ?? ""))">
+                                    <i class="fas fa-pen-to-square" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="role-action is-danger" title="Delete account" aria-label="Delete account for @user.Name" onclick="deleteUser(@user.UserId, @JsString(user.Name))">
+                                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
 
 <!-- Edit Role Modal -->
-<div class="modal fade" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
+<div class="modal fade role-modal" id="editRoleModal" tabindex="-1" aria-labelledby="editRoleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h3 class="modal-title h5 fw-bold text-dark" id="editRoleModalLabel">
-                    <i class="fas fa-user-gear text-primary me-2" aria-hidden="true"></i>Edit User Permissions
-                </h3>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-content role-modal__sheet">
+            <div class="role-modal__head">
+                <div>
+                    <p class="role-modal__kicker">Access</p>
+                    <h3 class="role-modal__title" id="editRoleModalLabel">Edit role</h3>
+                </div>
+                <button type="button" class="role-modal__close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
-            <div class="modal-body p-4">
+            <div class="role-modal__body">
                 <form id="editRoleForm">
                     <input type="hidden" id="editUserId" />
-                    
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-muted mb-1" for="editUserName">User Name</label>
-                        <input type="text" class="form-control rounded-3 bg-light" id="editUserName" readonly />
+
+                    <div class="field">
+                        <label for="editUserName">Account</label>
+                        <input type="text" class="field__control" id="editUserName" readonly />
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-semibold text-muted mb-1" for="editRole">System Role</label>
-                        <select class="form-select rounded-3" id="editRole" required>
-                            <option value="User">Citizen (User)</option>
-                            <option value="Technician">Field Technician</option>
+                    <div class="field">
+                        <label for="editRole">Role</label>
+                        <select id="editRole" required>
+                            <option value="User">Citizen</option>
+                            <option value="Technician">Technician</option>
                         </select>
                     </div>
 
-                    <div class="mb-3" id="editDepartmentGroup">
-                        <label class="form-label small fw-semibold text-muted mb-1" for="editDepartment">Assigned Department</label>
-                        <select class="form-select rounded-3" id="editDepartment">
-                            <option value="">No Department</option>
+                    <div class="field" id="editDepartmentGroup">
+                        <label for="editDepartment">Department</label>
+                        <select id="editDepartment">
+                            <option value="">No department</option>
                         </select>
-                        <small class="text-muted d-block mt-1 text-xs">Required when role is Technician for ticket dispatching.</small>
+                        <p class="field__hint">Required when the role is technician; used for dispatching.</p>
                     </div>
                 </form>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold" onclick="saveRole()">Save Changes</button>
+            <div class="role-modal__foot">
+                <button type="button" class="btn btn--ghost" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn--primary" onclick="saveRole()">Save changes</button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Bulk Update Modal -->
-<div class="modal fade" id="bulkUpdateModal" tabindex="-1" aria-labelledby="bulkUpdateModalLabel" aria-hidden="true">
+<div class="modal fade role-modal" id="bulkUpdateModal" tabindex="-1" aria-labelledby="bulkUpdateModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h3 class="modal-title h5 fw-bold text-dark" id="bulkUpdateModalLabel">
-                    <i class="fas fa-users-gear text-primary me-2" aria-hidden="true"></i>Bulk Update Roles
-                </h3>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-content role-modal__sheet">
+            <div class="role-modal__head">
+                <div>
+                    <p class="role-modal__kicker">Bulk action</p>
+                    <h3 class="role-modal__title" id="bulkUpdateModalLabel">Update selected accounts</h3>
+                </div>
+                <button type="button" class="role-modal__close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
-            <div class="modal-body p-4">
-                <p class="text-muted small mb-3">You are updating permissions for <strong id="bulkSelectedCount" class="text-dark">0</strong> selected users.</p>
+            <div class="role-modal__body">
+                <p class="role-modal__note">Updating permissions for <strong id="bulkSelectedCount">0</strong> selected accounts.</p>
 
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold text-muted mb-1" for="bulkRole">Target Role</label>
-                    <select class="form-select rounded-3" id="bulkRole" required>
-                        <option value="User">Citizen (User)</option>
-                        <option value="Technician">Field Technician</option>
+                <div class="field">
+                    <label for="bulkRole">Role</label>
+                    <select id="bulkRole" required>
+                        <option value="User">Citizen</option>
+                        <option value="Technician">Technician</option>
                     </select>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold text-muted mb-1" for="bulkDepartment">Target Department</label>
-                    <select class="form-select rounded-3" id="bulkDepartment">
-                        <option value="">No Department</option>
+                <div class="field">
+                    <label for="bulkDepartment">Department</label>
+                    <select id="bulkDepartment">
+                        <option value="">No department</option>
                     </select>
                 </div>
 
-                <div class="p-3 bg-light rounded-3 border" style="max-height: 150px; overflow-y: auto;">
-                    <label class="detail-label d-block mb-1">Selected Users</label>
-                    <div id="selectedUsersList" class="small text-muted">No users selected.</div>
+                <div class="role-selected-box">
+                    <span class="role-modal__kicker">Selected accounts</span>
+                    <div id="selectedUsersList" class="role-selected-list">
+                        <p class="role-selected-empty">No users selected.</p>
+                    </div>
                 </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold" onclick="saveBulkUpdate()">Apply to Selected</button>
+            <div class="role-modal__foot">
+                <button type="button" class="btn btn--ghost" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn--primary" onclick="saveBulkUpdate()">Apply to selected</button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+<div class="modal fade role-modal" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h3 class="modal-title h5 fw-bold text-danger" id="deleteModalLabel">
-                    <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>Confirm Account Deletion
-                </h3>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-content role-modal__sheet">
+            <div class="role-modal__head">
+                <div>
+                    <p class="role-modal__kicker">Confirm</p>
+                    <h3 class="role-modal__title" id="deleteModalLabel">Delete account</h3>
+                </div>
+                <button type="button" class="role-modal__close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
-            <div class="modal-body p-4">
-                <p class="text-dark mb-2">Are you sure you want to permanently delete user account <strong id="deleteUserName"></strong>?</p>
-                <p class="text-muted small mb-0">Technicians with active complaint assignments cannot be deleted until tasks are reassigned.</p>
+            <div class="role-modal__body">
+                <p class="role-modal__note">Delete <strong id="deleteUserName"></strong>? This cannot be undone.</p>
+                <p class="field__hint">Technicians with active complaint assignments cannot be deleted until tasks are reassigned.</p>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger rounded-pill px-4 fw-semibold" onclick="confirmDelete()">Confirm Delete</button>
+            <div class="role-modal__foot">
+                <button type="button" class="btn btn--ghost" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn--danger" onclick="confirmDelete()">Delete account</button>
             </div>
         </div>
     </div>
@@ -350,7 +337,7 @@
     function loadDepartments() {
         $.get('/Role/GetDepartments')
             .done(function (data) {
-                departments = data;
+                departments = data || [];
                 populateDepartmentSelect('#editDepartment');
                 populateDepartmentSelect('#bulkDepartment');
             });
@@ -359,9 +346,9 @@
     function populateDepartmentSelect(selector) {
         const select = $(selector);
         select.empty();
-        select.append('<option value="">No Department</option>');
+        select.append('<option value="">No department</option>');
         departments.forEach(function (dept) {
-            select.append(`<option value="${dept.departmentId}">${dept.name}</option>`);
+            select.append($('<option></option>').val(dept.departmentId).text(dept.name));
         });
     }
 
@@ -371,7 +358,7 @@
 
         $('#editUserId').val(userId);
         $('#editUserName').val(userName);
-        $('#editRole').val(currentRole);
+        $('#editRole').val(currentRole || 'User');
         $('#editDepartment').val(currentDepartmentId || '');
 
         $('#editRoleModal').modal('show');
@@ -387,14 +374,16 @@
             role: role,
             departmentId: departmentId
         }).done(function (response) {
-            if (response.success) {
-                if (window.showToast) window.showToast('Role updated successfully.', 'success');
+            if (response && response.success) {
+                if (window.showToast) window.showToast('Role updated.', 'success');
                 setTimeout(() => window.location.reload(), 600);
             } else {
-                const msg = 'Error: ' + response.message;
+                const msg = (response && response.message) || 'Could not update role.';
                 if (window.showToast) window.showToast(msg, 'error');
                 else alert(msg);
             }
+        }).fail(function () {
+            if (window.showToast) window.showToast('Could not update role. Try again.', 'error');
         });
     }
 
@@ -427,22 +416,30 @@
         updateSelectedUsersList();
     }
 
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
     function updateSelectedUsersList() {
         const list = $('#selectedUsersList');
         list.empty();
 
         if (selectedUsers.length === 0) {
-            list.html('<p class="text-muted small mb-0">No users selected.</p>');
-        } else {
-            selectedUsers.forEach(function (user) {
-                list.append(`
-                    <div class="d-flex justify-content-between align-items-center mb-1 py-1 border-bottom">
-                        <span class="text-truncate" style="max-width: 280px;"><strong>${user.name}</strong> (${user.email})</span>
-                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 rounded-pill" onclick="removeUser(${user.id})" aria-label="Deselect user ${user.name}">&times;</button>
-                    </div>
-                `);
-            });
+            list.html('<p class="role-selected-empty">No users selected.</p>');
+            return;
         }
+
+        selectedUsers.forEach(function (user) {
+            const id = parseInt(user.id, 10);
+            list.append(
+                '<div class="role-selected-user">' +
+                    '<span class="role-selected-user__name"><strong>' + escapeHtml(user.name) + '</strong> <span>' + escapeHtml(user.email) + '</span></span>' +
+                    '<button type="button" class="role-selected-user__remove" onclick="removeUser(' + id + ')" aria-label="Deselect ' + escapeHtml(user.name) + '">&times;</button>' +
+                '</div>'
+            );
+        });
     }
 
     function removeUser(userId) {
@@ -452,8 +449,8 @@
 
     function showBulkUpdateModal() {
         if (selectedUsers.length === 0) {
-            if (window.showToast) window.showToast('Please select at least one user from the list first.', 'warning');
-            else alert('Please select at least one user from the list first.');
+            if (window.showToast) window.showToast('Select at least one account first.', 'warning');
+            else alert('Select at least one account first.');
             return;
         }
         $('#bulkUpdateModal').modal('show');
@@ -464,21 +461,23 @@
 
         const role = $('#bulkRole').val();
         const departmentId = $('#bulkDepartment').val() || null;
-        const userIds = selectedUsers.map(u => parseInt(u.id));
+        const userIds = selectedUsers.map(u => parseInt(u.id, 10));
 
         $.post('/Role/BulkUpdateRoles', {
             userIds: userIds,
             role: role,
             departmentId: departmentId
         }).done(function (response) {
-            if (response.success) {
-                if (window.showToast) window.showToast(response.message || 'Roles updated successfully.', 'success');
+            if (response && response.success) {
+                if (window.showToast) window.showToast(response.message || 'Roles updated.', 'success');
                 setTimeout(() => window.location.reload(), 800);
             } else {
-                const msg = 'Error: ' + response.message;
+                const msg = (response && response.message) || 'Could not update roles.';
                 if (window.showToast) window.showToast(msg, 'error');
                 else alert(msg);
             }
+        }).fail(function () {
+            if (window.showToast) window.showToast('Could not update roles. Try again.', 'error');
         });
     }
 
@@ -494,14 +493,16 @@
         $.post('/Role/DeleteUser', {
             userId: userToDelete
         }).done(function (response) {
-            if (response.success) {
-                if (window.showToast) window.showToast(response.message || 'User deleted successfully.', 'success');
+            if (response && response.success) {
+                if (window.showToast) window.showToast(response.message || 'Account deleted.', 'success');
                 setTimeout(() => window.location.reload(), 800);
             } else {
-                const msg = 'Error: ' + response.message;
+                const msg = (response && response.message) || 'Could not delete account.';
                 if (window.showToast) window.showToast(msg, 'error');
                 else alert(msg);
             }
+        }).fail(function () {
+            if (window.showToast) window.showToast('Could not delete account. Try again.', 'error');
         });
     }
 </script>
