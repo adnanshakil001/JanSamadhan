@@ -74,25 +74,48 @@ using (var scope = app.Services.CreateScope())
     }
     catch { }
 
-    // Seed a single admin account from environment/configuration if none exists
+    // Seed the first admin, or keep the sole admin in sync with environment/configuration.
+    // This lets hosted deployments rotate credentials by changing ADMIN_EMAIL/ADMIN_PASSWORD
+    // and redeploying, without a hardcoded fallback account.
     try
     {
-        if (!db.Admins.Any())
-        {
-            var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL") ?? config["Admin:Email"];
-            var adminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? config["Admin:Password"];
-            var adminName = Environment.GetEnvironmentVariable("ADMIN_NAME") ?? config["Admin:Name"] ?? "Administrator";
+        var adminEmail = Environment.GetEnvironmentVariable("ADMIN_EMAIL") ?? config["Admin:Email"];
+        var adminPassword = Environment.GetEnvironmentVariable("ADMIN_PASSWORD") ?? config["Admin:Password"];
+        var adminNameEnv = Environment.GetEnvironmentVariable("ADMIN_NAME");
+        var adminName = adminNameEnv ?? config["Admin:Name"];
 
-            // Require credentials from env/config; never fall back to a hardcoded default account.
-            if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+        // Require credentials from env/config; never fall back to a hardcoded default account.
+        if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+        {
+            var admins = db.Admins.ToList();
+            var displayName = string.IsNullOrWhiteSpace(adminName) ? "Administrator" : adminName.Trim();
+            var email = adminEmail.Trim();
+
+            if (admins.Count == 0)
             {
                 db.Admins.Add(new JanSamadhan.Models.Admin
                 {
-                    Name = adminName,
-                    Email = adminEmail,
+                    Name = displayName,
+                    Email = email,
                     PasswordHash = passwordService.HashPassword(adminPassword)
                 });
                 db.SaveChanges();
+            }
+            else if (admins.Count == 1)
+            {
+                var admin = admins[0];
+                var requestedName = string.IsNullOrWhiteSpace(adminNameEnv) ? null : adminNameEnv.Trim();
+                var emailChanged = !string.Equals(admin.Email, email, StringComparison.Ordinal);
+                var nameChanged = requestedName != null && !string.Equals(admin.Name, requestedName, StringComparison.Ordinal);
+                var passwordMatches = passwordService.VerifyHashed(admin.PasswordHash, adminPassword);
+
+                if (emailChanged || nameChanged || !passwordMatches)
+                {
+                    if (emailChanged) admin.Email = email;
+                    if (nameChanged) admin.Name = requestedName!;
+                    if (!passwordMatches) admin.PasswordHash = passwordService.HashPassword(adminPassword);
+                    db.SaveChanges();
+                }
             }
         }
     }
