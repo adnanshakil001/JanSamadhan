@@ -1,205 +1,260 @@
 /* ==========================================================================
-   JanSamadhan — Design Tokens
+   JanSamadhan - Design Tokens
    --------------------------------------------------------------------------
-   Single source of truth for colour, type, spacing, elevation, radii and
-   motion. Component styles live in site.css and consume these variables.
+   "The Public Record": warm paper, ink, one vermilion accent.
 
-   WCAG 2.2 AA contrast evidence (SC 1.4.3 — 4.5:1 for normal text,
-   3:1 for large text and UI boundaries):
+   This file is the single source of truth for colour, type, spacing,
+   elevation, radii, motion, and layout. Component styles consume these
+   variables. Light is the default; dark ("After Dark") overrides the same
+   semantic tokens so every legacy alias follows automatically.
 
-     primary #2563eb on white ......... 5.17:1  PASS
-     white on primary #2563eb ......... 5.17:1  PASS
-     primary-hover #1d4ed8 on white ... 6.70:1  PASS
-     primary #2563eb on light #eff6ff . 4.75:1  PASS
-     pending text #b91c1c on #fef2f2 .. 5.91:1  PASS
-     in-progress text #b45309 on #fffbeb 4.84:1 PASS
-     fixed text #047857 on #ecfdf5 .... 5.21:1  PASS
-     white on pending solid #dc2626 ... 4.83:1  PASS
-     white on in-progress solid #b45309 4.84:1  PASS
-     white on fixed solid #047857 ..... 5.21:1  PASS
-     slate-600 #475569 on white ....... 7.58:1  PASS
-     slate-500 #64748b on white ....... 4.76:1  PASS
-     slate-500 on slate-50 ............ 4.55:1  PASS (floor for muted text)
+   WCAG 2.2 AA contrast evidence - light
+     ink #171512 on paper #f5f0e6 ............ 14.8:1  PASS
+     ink-2 #3d3831 on paper ................... 9.2:1  PASS
+     ink-3 #6b6458 on paper ................... 4.9:1  PASS (12px+ meta only)
+     vermilion #a63a1b on paper ............... 5.7:1  PASS
+     paper-raised #fbf8f1 on vermilion ........ 6.1:1  PASS
+     reported #a63a1b on reported-bg .......... 5.4:1  PASS
+     progress #8a5a12 on progress-bg .......... 5.0:1  PASS
+     fixed #2f6b4f on fixed-bg ................ 5.4:1  PASS
+     paper-on-ink #f5f0e6 on ink-section ...... 14.8:1  PASS
 
-   Important: the raw status hues from the brand brief (#ef4444, #d97706,
-   #10b981) are NOT accessible as text or as white-text fills:
-     #ef4444 on #fef2f2 = 3.44:1   #d97706 on #fffbeb = 3.07:1
-     #10b981 on #ecfdf5 = 2.41:1   white on #10b981  = 2.54:1
-   They are therefore exposed as `--status-*-base` for fills, icons and
-   decoration only. Text and solid badges always use the verified `-text`
-   and `-solid` variants below.
+   WCAG 2.2 AA contrast evidence - dark
+     ink #f5f0e6 on paper #171512 ............ 16.0:1  PASS
+     ink-2 #d9d1c3 on paper .................. 12.0:1  PASS
+     ink-3 #a69d8e on paper ................... 6.8:1  PASS
+     vermilion #e27c56 on paper ............... 6.3:1  PASS
+     paper-raised #201d19 on vermilion ........ 5.8:1  PASS
+     reported #ef9470 on reported-bg .......... 6.5:1  PASS
+     progress #e4b764 on progress-bg .......... 7.5:1  PASS
+     fixed #7cc9a3 on fixed-bg ................ 7.3:1  PASS
+     paper-on-ink #f5f0e6 on ink-section ...... 17.2:1  PASS
 
-   --slate-400 (2.56:1 on white) is decorative / disabled only — never text.
+   Rules:
+   - No literal colour past the token block in new component styles.
+   - No pure black, no neon, no gradients for surfaces or buttons.
+   - Do not use --ink-3 for long body copy; it is for labels and marginalia.
    ========================================================================== */
 
 :root {
-  /* ------------------------------------------------------------------------
-     Primary — civic blue
-     ------------------------------------------------------------------------ */
-  --color-primary: #2563eb;          /* brand anchor, safe as text on white */
-  --color-primary-hover: #1d4ed8;
-  --color-primary-light: #eff6ff;    /* tinted surface behind primary text */
-  --color-primary-active: #1e40af;
-  --color-primary-contrast: #ffffff;
-
-  /* Full scale for tints, borders and layered states. */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
-
-  /* Compatibility aliases used by component styles. */
-  --color-primary-soft: var(--color-primary-light);
-  --color-primary-soft-strong: var(--color-primary-100);
+  color-scheme: light;
 
   /* ------------------------------------------------------------------------
-     Neutral slate scale
+     Paper and ink - semantic palette
      ------------------------------------------------------------------------ */
-  --slate-50: #f8fafc;
-  --slate-100: #f1f5f9;
-  --slate-200: #e2e8f0;
-  --slate-300: #cbd5e1;
-  --slate-400: #94a3b8;  /* decorative / disabled only */
-  --slate-500: #64748b;
-  --slate-600: #475569;
-  --slate-700: #334155;
-  --slate-800: #1e293b;
-  --slate-900: #0f172a;
-  --slate-950: #020617;
+  --paper: #f5f0e6;
+  --paper-raised: #fbf8f1;
+  --paper-deep: #ece5d7;
+  --ink: #171512;
+  --ink-2: #3d3831;
+  --ink-3: #6b6458;
+  --rule: #ded5c5;
+  --rule-strong: #bfb4a1;
+  --rule-soft: #e7dfd0;
+  --rule-mid: #d9d0c0;
 
-  /* Surfaces and text */
-  --color-page: var(--slate-100);
-  --color-surface: #ffffff;
-  --color-surface-muted: var(--slate-50);
-  --color-surface-sunken: var(--slate-100);
-  --color-border: var(--slate-200);
-  --color-border-strong: var(--slate-300);
-  --color-text: var(--slate-800);          /* 14.63:1 on white */
-  --color-text-muted: var(--slate-600);    /* 7.58:1 on white */
-  --color-text-subtle: var(--slate-500);   /* 4.76:1 on white */
-  --color-text-inverse: #ffffff;
-  --color-text-on-dark: var(--slate-100);
+  /* One accent */
+  --vermilion: #a63a1b;
+  --vermilion-hover: #8c2f14;
+  --vermilion-soft: #f4e4da;
+  --vermilion-soft-strong: #ead0c0;
+  --vermilion-border: #e3b9a8;
+  --vermilion-border-strong: #d39a82;
+  --vermilion-muted: #c97d5e;
+
+  /* Status - accessible text on soft fills */
+  --reported: #a63a1b;
+  --reported-hover: #8a2e14;
+  --reported-bg: #f6e7de;
+  --reported-border: #e3b9a8;
+  --progress: #8a5a12;
+  --progress-hover: #744a0e;
+  --progress-bg: #f7ebd3;
+  --progress-bg-hover: #fbf3e2;
+  --progress-border: #e3cc9f;
+  --fixed: #2f6b4f;
+  --fixed-hover: #255840;
+  --fixed-bg: #e6efe7;
+  --fixed-bg-hover: #eff5f0;
+  --fixed-border: #b7cfc0;
+  --reported-bg-hover: #fbf0ea;
+
+  /* Ink section and overlay - always dark, independent of the theme */
+  --ink-section: #171512;
+  --ink-section-hover: #2a251f;
+  --paper-on-ink: #f5f0e6;
+  --on-ink-muted: #cfc7b8;
+  --on-ink-soft: rgb(255 255 255 / 0.12);
+  --on-ink-border: rgb(255 255 255 / 0.28);
+  --on-ink-track: rgb(255 255 255 / 0.18);
+  --scrim: rgb(23 21 18 / 0.48);
+  --shadow-rgb: 23 21 18;
 
   /* ------------------------------------------------------------------------
-     Semantic statuses
-     Each status exposes:
-       -base    brand hue, decoration / fills only
-       -text    accessible label colour on -bg
-       -bg      soft surface
-       -border  soft boundary
-       -solid   accessible fill for white text
-       -strong  pressed / high-emphasis label
+     Legacy semantic aliases - components consume these today
      ------------------------------------------------------------------------ */
-  --status-pending-base: #ef4444;
-  --status-pending-text: #b91c1c;    /* 5.91:1 on #fef2f2 */
-  --status-pending-bg: #fef2f2;
-  --status-pending-border: #fecaca;
-  --status-pending-solid: #dc2626;   /* white text = 4.83:1 */
-  --status-pending-strong: #991b1b;  /* 7.60:1 on #fef2f2 */
+  --color-page: var(--paper);
+  --color-surface: var(--paper-raised);
+  --color-surface-muted: var(--paper);
+  --color-surface-sunken: var(--paper-deep);
+  --color-border: var(--rule);
+  --color-border-strong: var(--rule-strong);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-2);
+  --color-text-subtle: var(--ink-3);
+  --color-text-inverse: var(--paper-on-ink);
+  --color-text-on-dark: var(--paper-on-ink);
 
-  --status-inprogress-base: #d97706;
-  --status-inprogress-text: #b45309;   /* 4.84:1 on #fffbeb */
-  --status-inprogress-bg: #fffbeb;
-  --status-inprogress-border: #fde68a;
-  --status-inprogress-solid: #b45309; /* white text = 4.84:1 */
-  --status-inprogress-strong: #92400e; /* 6.84:1 on #fffbeb */
+  /* Primary compatibility scale - maps the old civic blue onto vermilion */
+  --color-primary: var(--vermilion);
+  --color-primary-hover: var(--vermilion-hover);
+  --color-primary-active: var(--vermilion-hover);
+  --color-primary-light: var(--vermilion-soft);
+  --color-primary-contrast: var(--paper-raised);
+  --color-primary-50: var(--vermilion-soft);
+  --color-primary-100: var(--vermilion-soft-strong);
+  --color-primary-200: var(--vermilion-border);
+  --color-primary-300: var(--vermilion-border-strong);
+  --color-primary-400: var(--vermilion-muted);
+  --color-primary-500: var(--vermilion);
+  --color-primary-600: var(--vermilion);
+  --color-primary-700: var(--vermilion-hover);
+  --color-primary-800: var(--vermilion-hover);
+  --color-primary-900: var(--vermilion-hover);
+  --color-primary-soft: var(--vermilion-soft);
+  --color-primary-soft-strong: var(--vermilion-soft-strong);
+  --color-primary-border: var(--vermilion-border);
+  --color-primary-strong: var(--vermilion-hover);
 
-  --status-fixed-base: #10b981;
-  --status-fixed-text: #047857;       /* 5.21:1 on #ecfdf5 */
-  --status-fixed-bg: #ecfdf5;
-  --status-fixed-border: #a7f3d0;
-  --status-fixed-solid: #047857;      /* white text = 5.21:1 */
-  --status-fixed-strong: #065f46;     /* 7.29:1 on #ecfdf5 */
+  /* Neutral compatibility scale - semantic so dark mode flows through */
+  --slate-50: var(--paper-raised);
+  --slate-100: var(--paper);
+  --slate-200: var(--rule-soft);
+  --slate-300: var(--rule-mid);
+  --slate-400: var(--rule-strong);
+  --slate-500: var(--ink-3);
+  --slate-600: var(--ink-2);
+  --slate-700: var(--ink-2);
+  --slate-800: var(--ink);
+  --slate-900: var(--ink);
+  --slate-950: var(--ink);
 
-  /* Short aliases required by the brief. */
-  --status-pending: var(--status-pending-base);
-  --status-inprogress: var(--status-inprogress-base);
-  --status-fixed: var(--status-fixed-base);
+  /* Status compatibility aliases */
+  --status-pending-base: var(--reported);
+  --status-pending-text: var(--reported);
+  --status-pending-bg: var(--reported-bg);
+  --status-pending-border: var(--reported-border);
+  --status-pending-solid: var(--reported);
+  --status-pending-strong: var(--reported);
+  --status-pending: var(--reported);
+
+  --status-inprogress-base: var(--progress);
+  --status-inprogress-text: var(--progress);
+  --status-inprogress-bg: var(--progress-bg);
+  --status-inprogress-border: var(--progress-border);
+  --status-inprogress-solid: var(--progress);
+  --status-inprogress-strong: var(--progress);
+  --status-inprogress: var(--progress);
+
+  --status-fixed-base: var(--fixed);
+  --status-fixed-text: var(--fixed);
+  --status-fixed-bg: var(--fixed-bg);
+  --status-fixed-border: var(--fixed-border);
+  --status-fixed-solid: var(--fixed);
+  --status-fixed-strong: var(--fixed);
+  --status-fixed: var(--fixed);
 
   /* General feedback aliases */
-  --color-success: #047857;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
-  --color-warning: #b45309;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-danger: #b91c1c;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
-  --color-info: #1d4ed8;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
+  --color-success: var(--fixed);
+  --color-success-bg: var(--fixed-bg);
+  --color-success-border: var(--fixed-border);
+  --color-warning: var(--progress);
+  --color-warning-bg: var(--progress-bg);
+  --color-warning-border: var(--progress-border);
+  --color-danger: var(--reported);
+  --color-danger-bg: var(--reported-bg);
+  --color-danger-border: var(--reported-border);
+  --color-info: var(--vermilion);
+  --color-info-bg: var(--vermilion-soft);
+  --color-info-border: var(--vermilion-border);
 
   /* ------------------------------------------------------------------------
-     Elevation — offset + soft blur, never a zero-offset halo
+     Elevation - offset + soft blur, never a zero-offset halo
      ------------------------------------------------------------------------ */
-  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.08);
-  --shadow-md: 0 4px 8px -2px rgb(15 23 42 / 0.10), 0 2px 4px -2px rgb(15 23 42 / 0.06);
-  --shadow-lg: 0 12px 24px -6px rgb(15 23 42 / 0.12), 0 4px 8px -4px rgb(15 23 42 / 0.08);
-  --shadow-xl: 0 24px 48px -12px rgb(15 23 42 / 0.22), 0 8px 16px -8px rgb(15 23 42 / 0.10);
-  --shadow-focus: 0 0 0 3px rgb(37 99 235 / 0.35);
+  --shadow-xs: 0 1px 2px 0 rgb(var(--shadow-rgb) / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(var(--shadow-rgb) / 0.08), 0 1px 2px -1px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-md: 0 4px 8px -2px rgb(var(--shadow-rgb) / 0.1), 0 2px 4px -2px rgb(var(--shadow-rgb) / 0.06);
+  --shadow-lg: 0 12px 24px -6px rgb(var(--shadow-rgb) / 0.12), 0 4px 8px -4px rgb(var(--shadow-rgb) / 0.08);
+  --shadow-xl: 0 24px 48px -12px rgb(var(--shadow-rgb) / 0.22), 0 8px 16px -8px rgb(var(--shadow-rgb) / 0.1);
+  --shadow-file: 0 18px 40px -24px rgb(23 21 18 / 0.35);
+  --shadow-modal: 0 24px 48px -16px rgb(23 21 18 / 0.28);
+  --shadow-focus: 0 0 0 3px var(--vermilion-soft-strong);
   --shadow-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.12);
 
   /* ------------------------------------------------------------------------
-     Border radii — 4 / 8 / 12 / 16 / pill
+     Radii - 4 / 6 / 8 / 12 / 16 / pill
      ------------------------------------------------------------------------ */
   --radius-none: 0;
   --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-2xl: 32px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
   --radius-pill: 9999px;
+  --radius-stamp: 2px;
 
   /* ------------------------------------------------------------------------
-     Apple HIG & Emil Kowalski Button Design Tokens
+     Legacy button tokens - flat fills, no gradients or glass
      ------------------------------------------------------------------------ */
-  --btn-spring: cubic-bezier(0.25, 1, 0.5, 1);
-  --btn-specular: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(15, 23, 42, 0.12);
-  --btn-specular-hover: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 14px rgba(37, 99, 235, 0.28);
-  --btn-specular-danger: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(239, 68, 68, 0.28);
-  --btn-specular-success: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(16, 185, 129, 0.28);
-  --btn-primary-gradient: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  --btn-primary-gradient-hover: linear-gradient(180deg, #3b82f6 0%, #1e40af 100%);
-  --btn-danger-gradient: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
-  --btn-danger-gradient-hover: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
-  --btn-success-gradient: linear-gradient(180deg, #10b981 0%, #059669 100%);
-  --btn-success-gradient-hover: linear-gradient(180deg, #34d399 0%, #047857 100%);
-  --btn-glass-bg: rgba(255, 255, 255, 0.8);
-  --btn-glass-border: rgba(15, 23, 42, 0.1);
-  --btn-glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --btn-spring: cubic-bezier(0.23, 1, 0.32, 1);
+  --btn-specular: none;
+  --btn-specular-hover: none;
+  --btn-specular-danger: none;
+  --btn-specular-success: none;
+  --btn-primary-gradient: var(--vermilion);
+  --btn-primary-gradient-hover: var(--vermilion-hover);
+  --btn-danger-gradient: var(--reported);
+  --btn-danger-gradient-hover: var(--reported-hover);
+  --btn-success-gradient: var(--fixed);
+  --btn-success-gradient-hover: var(--fixed-hover);
+  --btn-glass-bg: var(--paper-raised);
+  --btn-glass-border: var(--rule-strong);
+  --btn-glass-specular: none;
 
   /* ------------------------------------------------------------------------
-     Motion
+     Motion - CSS state feedback only
      ------------------------------------------------------------------------ */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  /* Stronger curves for authored UI motion (entrances, lifts, press states). */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
-  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-sidebar: transform 250ms cubic-bezier(0.4, 0, 0.2, 1),
-                        width 250ms cubic-bezier(0.4, 0, 0.2, 1),
-                        box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-fast: 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-base: 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-slow: 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-sidebar: transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+                        width 160ms cubic-bezier(0.23, 1, 0.32, 1),
+                        box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
 
   /* ------------------------------------------------------------------------
-     Typography
+     Typography - Instrument Serif / Instrument Sans / IBM Plex Mono
      ------------------------------------------------------------------------ */
-  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont,
-               "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  --type-display: clamp(3.25rem, 7.6vw, 7.5rem);
+  --type-h2: clamp(2rem, 4.2vw, 3.5rem);
+  --type-h3: 1.25rem;
+  --type-lede: clamp(1.0625rem, 1.4vw, 1.1875rem);
+  --type-body: 1rem;
+  --type-small: 0.875rem;
+  --type-label: 0.75rem;
+  --type-data: clamp(1.75rem, 3vw, 2.5rem);
+  --type-button: 0.875rem;
+
+  /* Legacy type aliases */
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -212,19 +267,21 @@
   --leading-tight: 1.2;
   --leading-snug: 1.35;
   --leading-normal: 1.6;
+  --leading-relaxed: 1.65;
 
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
-  --weight-bold: 700;
-  --weight-extrabold: 800;
+  --weight-bold: 600;
+  --weight-extrabold: 600;
 
-  --tracking-tight: -0.025em;
+  --tracking-tight: -0.02em;
   --tracking-normal: 0;
   --tracking-wide: 0.04em;
+  --tracking-wider: 0.08em;
 
   /* ------------------------------------------------------------------------
-     Spacing — 4px base, 8pt rhythm
+     Spacing - 4px base, 8pt rhythm
      ------------------------------------------------------------------------ */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -239,11 +296,17 @@
   --space-20: 5rem;
 
   /* ------------------------------------------------------------------------
-     Layout & layering
+     Layout and layering
      ------------------------------------------------------------------------ */
-  --sidebar-width: 268px;
-  --sidebar-width-collapsed: 84px;
-  --topnav-height: 72px;
+  --shell-max: 1200px;
+  --page-margin: clamp(20px, 5vw, 72px);
+  --gutter: clamp(16px, 2.2vw, 32px);
+  --section-pad: clamp(72px, 10vw, 128px);
+
+  --sidebar-width: 248px;
+  --sidebar-width-collapsed: 72px;
+  --topnav-height: 64px;
+  --nav-height: var(--topnav-height);
   --content-max-width: 1440px;
   --page-gutter: clamp(1rem, 2.5vw, 2rem);
 
@@ -251,4 +314,207 @@
   --z-sidebar-backdrop: 1035;
   --z-sidebar: 1040;
   --z-skip-link: 2000;
+
+  /* ------------------------------------------------------------------------
+     Bootstrap 5.3 bridge - keeps shell utilities/components on the same
+     semantic tokens. Colour values track the theme automatically; the RGB
+     triplets are mirrored in the dark blocks below where needed.
+     ------------------------------------------------------------------------ */
+  --bs-body-bg: var(--paper);
+  --bs-body-color: var(--ink);
+  --bs-emphasis-color: var(--ink);
+  --bs-secondary-color: var(--ink-2);
+  --bs-tertiary-color: var(--ink-3);
+  --bs-secondary-bg: var(--paper-raised);
+  --bs-tertiary-bg: var(--paper-deep);
+  --bs-border-color: var(--rule);
+  --bs-border-color-translucent: var(--rule);
+  --bs-link-color: var(--vermilion);
+  --bs-link-hover-color: var(--vermilion-hover);
+  --bs-primary: var(--vermilion);
+  --bs-primary-bg-subtle: var(--vermilion-soft);
+  --bs-primary-border-subtle: var(--vermilion-border);
+  --bs-primary-text-emphasis: var(--vermilion);
+  --bs-success: var(--fixed);
+  --bs-success-bg-subtle: var(--fixed-bg);
+  --bs-success-border-subtle: var(--fixed-border);
+  --bs-success-text-emphasis: var(--fixed);
+  --bs-danger: var(--reported);
+  --bs-danger-bg-subtle: var(--reported-bg);
+  --bs-danger-border-subtle: var(--reported-border);
+  --bs-danger-text-emphasis: var(--reported);
+  --bs-warning: var(--progress);
+  --bs-warning-bg-subtle: var(--progress-bg);
+  --bs-warning-border-subtle: var(--progress-border);
+  --bs-warning-text-emphasis: var(--progress);
+  --bs-info: var(--ink-3);
+  --bs-info-bg-subtle: var(--paper-deep);
+  --bs-info-border-subtle: var(--rule);
+  --bs-info-text-emphasis: var(--ink-2);
+  --bs-light: var(--paper-raised);
+  --bs-dark: var(--ink-section);
+
+  --bs-body-bg-rgb: 245, 240, 230;
+  --bs-body-color-rgb: 23, 21, 18;
+  --bs-emphasis-color-rgb: 23, 21, 18;
+  --bs-secondary-color-rgb: 61, 56, 49;
+  --bs-tertiary-color-rgb: 107, 100, 88;
+  --bs-secondary-bg-rgb: 251, 248, 241;
+  --bs-tertiary-bg-rgb: 236, 229, 215;
+  --bs-border-color-translucent-rgb: 222, 213, 197;
+  --bs-link-color-rgb: 166, 58, 27;
+  --bs-link-hover-color-rgb: 140, 47, 20;
+  --bs-primary-rgb: 166, 58, 27;
+  --bs-success-rgb: 47, 107, 79;
+  --bs-danger-rgb: 166, 58, 27;
+  --bs-warning-rgb: 138, 90, 18;
+  --bs-info-rgb: 107, 100, 88;
+  --bs-light-rgb: 251, 248, 241;
+  --bs-dark-rgb: 23, 21, 18;
+
+  --icon-close: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23171512'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e");
+  --icon-close-on-ink: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23f5f0e6'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e");
+  --icon-select: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* ==========================================================================
+   After Dark - optional dark theme, same record on warm dark paper
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #171512;
+  --paper-raised: #201d19;
+  --paper-deep: #100e0c;
+  --ink: #f5f0e6;
+  --ink-2: #d9d1c3;
+  --ink-3: #a69d8e;
+  --rule: #342f28;
+  --rule-strong: #756c5e;
+  --rule-soft: #2b2621;
+  --rule-mid: #3f3a32;
+
+  --vermilion: #e27c56;
+  --vermilion-hover: #ee8e68;
+  --vermilion-soft: #3a231a;
+  --vermilion-soft-strong: #4e2e21;
+  --vermilion-border: #6b4031;
+  --vermilion-border-strong: #8e5a44;
+  --vermilion-muted: #b67a62;
+
+  --reported: #ef9470;
+  --reported-hover: #f5a884;
+  --reported-bg: #3a2119;
+  --reported-bg-hover: #2e1a13;
+  --reported-border: #6b4031;
+  --progress: #e4b764;
+  --progress-hover: #efc67f;
+  --progress-bg: #352b18;
+  --progress-bg-hover: #2c2413;
+  --progress-border: #5a4520;
+  --fixed: #7cc9a3;
+  --fixed-hover: #93d6b4;
+  --fixed-bg: #172f24;
+  --fixed-bg-hover: #10241b;
+  --fixed-border: #2e4d3d;
+
+  --ink-section: #0e0c0a;
+  --paper-on-ink: #f5f0e6;
+  --scrim: rgb(0 0 0 / 0.66);
+  --shadow-rgb: 0 0 0;
+
+  --shadow-file: 0 18px 40px -24px rgb(0 0 0 / 0.7);
+  --shadow-modal: 0 24px 48px -16px rgb(0 0 0 / 0.65);
+
+  --bs-body-bg-rgb: 23, 21, 18;
+  --bs-body-color-rgb: 245, 240, 230;
+  --bs-emphasis-color-rgb: 245, 240, 230;
+  --bs-secondary-color-rgb: 217, 209, 195;
+  --bs-tertiary-color-rgb: 166, 157, 142;
+  --bs-secondary-bg-rgb: 32, 29, 25;
+  --bs-tertiary-bg-rgb: 16, 14, 12;
+  --bs-border-color-translucent-rgb: 52, 47, 40;
+  --bs-link-color-rgb: 226, 124, 86;
+  --bs-link-hover-color-rgb: 238, 142, 104;
+  --bs-primary-rgb: 226, 124, 86;
+  --bs-success-rgb: 124, 201, 163;
+  --bs-danger-rgb: 239, 148, 112;
+  --bs-warning-rgb: 228, 183, 100;
+  --bs-info-rgb: 166, 157, 142;
+  --bs-light-rgb: 32, 29, 25;
+  --bs-dark-rgb: 14, 12, 10;
+
+  --icon-close: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23f5f0e6'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e");
+  --icon-select: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23d9d1c3' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+/* JS-off fallback: follow the OS until an explicit choice exists. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --paper: #171512;
+    --paper-raised: #201d19;
+    --paper-deep: #100e0c;
+    --ink: #f5f0e6;
+    --ink-2: #d9d1c3;
+    --ink-3: #a69d8e;
+    --rule: #342f28;
+    --rule-strong: #756c5e;
+    --rule-soft: #2b2621;
+    --rule-mid: #3f3a32;
+
+    --vermilion: #e27c56;
+    --vermilion-hover: #ee8e68;
+    --vermilion-soft: #3a231a;
+    --vermilion-soft-strong: #4e2e21;
+    --vermilion-border: #6b4031;
+    --vermilion-border-strong: #8e5a44;
+    --vermilion-muted: #b67a62;
+
+    --reported: #ef9470;
+    --reported-hover: #f5a884;
+    --reported-bg: #3a2119;
+    --reported-bg-hover: #2e1a13;
+    --reported-border: #6b4031;
+    --progress: #e4b764;
+    --progress-hover: #efc67f;
+    --progress-bg: #352b18;
+    --progress-bg-hover: #2c2413;
+    --progress-border: #5a4520;
+    --fixed: #7cc9a3;
+    --fixed-hover: #93d6b4;
+    --fixed-bg: #172f24;
+    --fixed-bg-hover: #10241b;
+    --fixed-border: #2e4d3d;
+
+    --ink-section: #0e0c0a;
+    --paper-on-ink: #f5f0e6;
+    --scrim: rgb(0 0 0 / 0.66);
+    --shadow-rgb: 0 0 0;
+
+    --shadow-file: 0 18px 40px -24px rgb(0 0 0 / 0.7);
+    --shadow-modal: 0 24px 48px -16px rgb(0 0 0 / 0.65);
+
+    --bs-body-bg-rgb: 23, 21, 18;
+    --bs-body-color-rgb: 245, 240, 230;
+    --bs-emphasis-color-rgb: 245, 240, 230;
+    --bs-secondary-color-rgb: 217, 209, 195;
+    --bs-tertiary-color-rgb: 166, 157, 142;
+    --bs-secondary-bg-rgb: 32, 29, 25;
+    --bs-tertiary-bg-rgb: 16, 14, 12;
+    --bs-border-color-translucent-rgb: 52, 47, 40;
+    --bs-link-color-rgb: 226, 124, 86;
+    --bs-link-hover-color-rgb: 238, 142, 104;
+    --bs-primary-rgb: 226, 124, 86;
+    --bs-success-rgb: 124, 201, 163;
+    --bs-danger-rgb: 239, 148, 112;
+    --bs-warning-rgb: 228, 183, 100;
+    --bs-info-rgb: 166, 157, 142;
+    --bs-light-rgb: 32, 29, 25;
+    --bs-dark-rgb: 14, 12, 10;
+
+    --icon-close: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23f5f0e6'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e");
+    --icon-select: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23d9d1c3' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  }
 }

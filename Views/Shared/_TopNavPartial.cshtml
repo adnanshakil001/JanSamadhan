@@ -104,37 +104,48 @@
                 }
             </ol>
         </nav>
-        <h1 class="app-topnav__title">@pageTitle</h1>
+        <span class="app-topnav__title">@pageTitle</span>
     </div>
 
     <div class="app-topnav__actions">
+        <button type="button"
+                class="app-topnav__theme"
+                data-theme-toggle
+                aria-pressed="false"
+                aria-label="Switch to dark theme"
+                title="Switch to dark theme"
+                hidden>
+            <i class="fas fa-moon" data-theme-icon="moon" aria-hidden="true"></i>
+            <i class="fas fa-sun" data-theme-icon="sun" aria-hidden="true"></i>
+        </button>
+
         @if (isAuthenticated)
         {
             @if (isAdmin)
             {
-                <a class="app-quick-action" href="/Admin/CreateTechnician">
-                    <i class="fas fa-user-plus" aria-hidden="true"></i>
+                <a class="app-quick-action" href="/Admin/CreateTechnician" aria-label="New technician">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
                     <span>New technician</span>
                 </a>
             }
             else if (isTechnician)
             {
-                <a class="app-quick-action" href="/Technician/AvailableWork">
-                    <i class="fas fa-briefcase" aria-hidden="true"></i>
+                <a class="app-quick-action" href="/Technician/AvailableWork" aria-label="Available work">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
                     <span>Available work</span>
                 </a>
             }
             else if (isDepartmentManager)
             {
-                <a class="app-quick-action" href="/Department">
-                    <i class="fas fa-list-check" aria-hidden="true"></i>
+                <a class="app-quick-action" href="/Department" aria-label="Department queue">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
                     <span>Department queue</span>
                 </a>
             }
             else
             {
-                <a class="app-quick-action" href="/Complaint/Create">
-                    <i class="fas fa-circle-plus" aria-hidden="true"></i>
+                <a class="app-quick-action" href="/Complaint/Create" aria-label="Report an issue">
+                    <i class="fas fa-plus" aria-hidden="true"></i>
                     <span>Report an issue</span>
                 </a>
             }
@@ -152,6 +163,7 @@
                         <span class="app-profile__name">@displayName</span>
                         <span class="app-profile__role">@roleLabel</span>
                     </span>
+                    <i class="fas fa-chevron-down app-profile__chevron" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileMenu">
                     <li>
@@ -222,7 +234,7 @@
                     }
                     <li><hr class="dropdown-divider" /></li>
                     <li>
-                        <a class="dropdown-item is-danger" href="/Account/Logout">
+                        <a class="dropdown-item" href="/Account/Logout">
                             <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
                             <span>Sign out</span>
                         </a>
@@ -239,11 +251,11 @@
         }
         else
         {
-            <a class="app-quick-action" href="/Account/Login">
+            <a class="app-quick-action" href="/Account/Login" aria-label="Sign in">
                 <i class="fas fa-right-to-bracket" aria-hidden="true"></i>
                 <span>Sign in</span>
             </a>
-            <a class="app-quick-action" href="/Account/Register">
+            <a class="app-quick-action" href="/Account/Register" aria-label="Create account">
                 <i class="fas fa-user-plus" aria-hidden="true"></i>
                 <span>Create account</span>
             </a>

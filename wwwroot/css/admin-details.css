@@ -193,14 +193,12 @@
   position: absolute;
   bottom: 8px;
   right: 8px;
-  background: rgba(15, 23, 42, 0.75);
-  color: #ffffff;
+  background: var(--ink-section);
+  color: var(--paper-on-ink);
   font-size: 0.7rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   opacity: 0;
   transition: opacity 140ms ease;
   pointer-events: none;
@@ -231,18 +229,18 @@
 }
 
 .photo-gallery-card__badge--citizen {
-  background: rgba(15, 23, 42, 0.75);
-  color: #ffffff;
+  background: var(--ink-section);
+  color: var(--paper-on-ink);
 }
 
 .photo-gallery-card__badge--wip {
-  background: rgba(217, 119, 6, 0.9);
-  color: #ffffff;
+  background: var(--progress);
+  color: var(--paper-raised);
 }
 
 .photo-gallery-card__badge--fixed {
-  background: rgba(4, 120, 87, 0.9);
-  color: #ffffff;
+  background: var(--fixed);
+  color: var(--paper-raised);
 }
 
 /* Leaflet Map Preview Card */
@@ -372,8 +370,8 @@
 }
 
 .timeline-entry__avatar--technician {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--progress-bg);
+  color: var(--progress);
 }
 
 .timeline-entry__bubble {
@@ -387,8 +385,8 @@
 }
 
 .timeline-entry__bubble--internal {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--progress-bg);
+  border-color: var(--progress-border);
 }
 
 .timeline-entry__meta {
@@ -478,7 +476,7 @@
   border-color: var(--status-inprogress-border);
 }
 .status-btn--inprogress:hover:not(:disabled) {
-  background: #fde68a;
+  background: var(--progress-bg-hover);
 }
 
 .status-btn--fixed {
@@ -487,7 +485,7 @@
   border-color: var(--status-fixed-border);
 }
 .status-btn--fixed:hover:not(:disabled) {
-  background: #a7f3d0;
+  background: var(--fixed-bg-hover);
 }
 
 .status-btn:disabled {
@@ -501,6 +499,6 @@
   font-size: 1.25rem;
 }
 .star-display.filled {
-  color: #f59e0b;
+  color: var(--progress);
 }
 

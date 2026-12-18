@@ -47,9 +47,7 @@
 <aside id="appSidebar" class="app-sidebar" aria-label="Sidebar">
     <div class="app-sidebar__header">
         <a class="app-sidebar__brand" href="/" aria-label="JanSamadhan home">
-            <span class="app-sidebar__brand-icon" aria-hidden="true">
-                <i class="fas fa-landmark"></i>
-            </span>
+            <span class="app-sidebar__brand-mark" aria-hidden="true">JS</span>
             <span class="app-sidebar__brand-text">JanSamadhan</span>
         </a>
         <button type="button" class="app-sidebar__close" data-sidebar-close aria-label="Close navigation menu">
@@ -177,12 +175,12 @@
             <div class="app-sidebar__footer-actions">
                 @if (!isDepartmentManager)
                 {
-                    <a class="app-sidebar__footer-link" href="/Account/Profile">
+                    <a class="app-sidebar__footer-link" href="/Account/Profile" title="My profile" aria-label="My profile">
                         <i class="fas fa-user" aria-hidden="true"></i>
                         <span>My profile</span>
                     </a>
                 }
-                <a class="app-sidebar__footer-link is-danger" href="/Account/Logout">
+                <a class="app-sidebar__footer-link" href="/Account/Logout" title="Sign out" aria-label="Sign out">
                     <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
                     <span>Sign out</span>
                 </a>

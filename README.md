@@ -443,3 +443,18 @@ If you find this project useful or interesting, consider giving the repository a
 ---
 
 **JanSamadhan — Making civic issue reporting transparent, accountable, and accessible. 🇮🇳**
+
+---
+
+## Frontend third-party assets (landing only)
+
+The public landing page (`/`) vendors **GSAP 3.13.0** core and ScrollTrigger locally; it does not use a CDN, npm, or a build step.
+
+| File | Version | Source | License |
+| --- | --- | --- | --- |
+| `wwwroot/lib/gsap/gsap.min.js` | 3.13.0 | cdnjs `ajax/libs/gsap/3.13.0/gsap.min.js` (official GSAP release) | GSAP Standard License ? see the notice at the top of the file / gsap.com |
+| `wwwroot/lib/gsap/ScrollTrigger.min.js` | 3.13.0 | cdnjs `ajax/libs/gsap/3.13.0/ScrollTrigger.min.js` | GSAP Standard License |
+
+- Loaded only by `Views/Shared/_LandingLayout.cshtml`, deferred and same-origin (`gsap.min.js` ? `ScrollTrigger.min.js` ? `theme.js` ? `landing.js`).
+- No other GSAP plugins, no extra files in `wwwroot/lib/gsap/`.
+- App pages (`_Layout.cshtml`) do not load GSAP or `landing.js`.

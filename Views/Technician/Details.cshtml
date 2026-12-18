@@ -391,7 +391,7 @@
         <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden text-center p-4">
             <div class="modal-body p-0">
                 <div class="mb-3">
-                    <div id="modalIconContainer" class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 72px; height: 72px; background: rgba(5, 150, 105, 0.1);">
+                    <div id="modalIconContainer" class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 72px; height: 72px; background: var(--fixed-bg);">
                         <i id="modalIcon" class="fas fa-check-circle fa-3x text-success"></i>
                     </div>
                 </div>
@@ -430,11 +430,11 @@
         $('#modalMessage').text(message);
 
         if (isFixed) {
-            $('#modalIconContainer').css('background', 'rgba(5, 150, 105, 0.15)');
+            $('#modalIconContainer').css('background', 'var(--fixed-bg)');
             $('#modalIcon').attr('class', 'fas fa-award fa-3x text-success');
             $('#modalPointsBadge').removeClass('d-none');
         } else {
-            $('#modalIconContainer').css('background', 'rgba(217, 119, 6, 0.15)');
+            $('#modalIconContainer').css('background', 'var(--progress-bg)');
             $('#modalIcon').attr('class', 'fas fa-tools fa-3x text-warning');
             $('#modalPointsBadge').addClass('d-none');
         }

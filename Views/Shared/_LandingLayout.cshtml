@@ -1,0 +1,47 @@
+@{
+    var pageUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
+    var ogImage = $"{Context.Request.Scheme}://{Context.Request.Host}{Url.Content("~/img/og-landing.png")}";
+    var title = ViewData["Title"] as string ?? "JanSamadhan";
+    var description = ViewData["Description"] as string ?? "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F0E6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171512" />
+    <partial name="_ThemeBoot" />
+    <title>@title</title>
+    <meta name="description" content="@description" />
+    <link rel="canonical" href="@pageUrl" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="JanSamadhan" />
+    <meta property="og:title" content="@title" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:url" content="@pageUrl" />
+    <meta property="og:image" content="@ogImage" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JanSamadhan — Every pothole gets a number." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@title" />
+    <meta name="twitter:description" content="@description" />
+    <meta name="twitter:image" content="@ogImage" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+</head>
+<body class="landing-body">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    @RenderBody()
+    <script src="~/lib/gsap/gsap.min.js" asp-append-version="true" defer></script>
+    <script src="~/lib/gsap/ScrollTrigger.min.js" asp-append-version="true" defer></script>
+    <script src="~/js/theme.js" asp-append-version="true" defer></script>
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+    @RenderSection("Scripts", required: false)
+</body>
+</html>

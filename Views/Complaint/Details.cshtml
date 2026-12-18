@@ -489,7 +489,7 @@
                     c.attachments.forEach(att => {
                         const isImg = att.contentType && att.contentType.startsWith('image/');
                         if (isImg) {
-                            attachmentsHtml += `<a href="${att.filePath}" target="_blank" rel="noopener noreferrer"><img src="${att.filePath}" style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;" alt="${att.fileName}" /></a>`;
+                            attachmentsHtml += `<a href="${att.filePath}" target="_blank" rel="noopener noreferrer"><img src="${att.filePath}" style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rule);" alt="${att.fileName}" /></a>`;
                         } else {
                             attachmentsHtml += `<a href="${att.filePath}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-light border small text-decoration-none"><i class="fas fa-file-pdf text-danger me-1"></i>${att.fileName}</a>`;
                         }

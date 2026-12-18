@@ -1,0 +1,31 @@
+@* Pre-paint theme resolution. Inline and synchronous so the first paint is
+   already in the saved or system theme. Runs before stylesheets. *@
+<script>
+    (function () {
+        try {
+            var key = "js-theme";
+            var saved = null;
+            try {
+                saved = window.localStorage.getItem(key);
+            } catch (error) {
+                saved = null;
+            }
+
+            var theme = saved === "light" || saved === "dark"
+                ? saved
+                : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+            var root = document.documentElement;
+            root.dataset.theme = theme;
+            root.style.colorScheme = theme;
+
+            var color = theme === "dark" ? "#171512" : "#F5F0E6";
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < metas.length; i++) {
+                metas[i].setAttribute("content", color);
+            }
+        } catch (error) {
+            /* The CSS media fallback still renders a complete page. */
+        }
+    })();
+</script>

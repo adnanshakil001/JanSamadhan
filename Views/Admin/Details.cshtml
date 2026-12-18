@@ -558,9 +558,9 @@
 </div>
 
 <!-- In-Page Apple Frosted Lightbox Modal -->
-<div id="adminLightboxModal" class="modal fade" tabindex="-1" aria-hidden="true" style="backdrop-filter: blur(8px); background: rgba(15, 23, 42, 0.7);">
+<div id="adminLightboxModal" class="modal fade" tabindex="-1" aria-hidden="true" style="background: var(--scrim);">
     <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(16px);">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden" style="background: var(--paper-raised);">
             <div class="modal-header border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
                 <h5 class="modal-title fw-bold text-dark fs-6 d-flex align-items-center gap-2" id="adminLightboxTitle">
                     <i class="fas fa-camera text-primary"></i>
@@ -634,14 +634,14 @@
                 <div style="
                     width: 34px;
                     height: 34px;
-                    background: #2563eb;
-                    border: 3px solid #ffffff;
+                    background: var(--vermilion);
+                    border: 3px solid var(--paper-raised);
                     border-radius: 50%;
-                    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+                    box-shadow: var(--shadow-md);
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    color: #ffffff;
+                    color: var(--paper-raised);
                     font-size: 15px;
                 ">
                     <i class="fas fa-location-dot"></i>
@@ -654,8 +654,8 @@
         const marker = L.marker([lat, lng], { icon: customPinIcon }).addTo(map);
         marker.bindPopup(`
             <div style="font-family: inherit; font-size: 13px; line-height: 1.4;">
-                <strong style="color: #0f172a;">@Model.ProblemType</strong>
-                <p style="margin: 4px 0 0 0; color: #64748b;">@(Model.Address ?? "Reported Pinpoint")</p>
+                <strong style="color: var(--ink);">@Model.ProblemType</strong>
+                <p style="margin: 4px 0 0 0; color: var(--ink-3);">@(Model.Address ?? "Reported Pinpoint")</p>
             </div>
         `).openPopup();
 

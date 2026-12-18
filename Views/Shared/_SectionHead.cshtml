@@ -1,0 +1,20 @@
+@model System.Collections.Generic.IDictionary<string, string>
+@{
+    var number = Model != null && Model.TryGetValue("number", out var n) ? n : "";
+    var title = Model != null && Model.TryGetValue("title", out var t) ? t : "";
+    var sub = Model != null && Model.TryGetValue("sub", out var s) ? s : "";
+    var id = Model != null && Model.TryGetValue("id", out var i) && !string.IsNullOrWhiteSpace(i) ? i : "section-title";
+}
+<div class="section-head">
+    <div class="section-head__copy">
+        @if (!string.IsNullOrWhiteSpace(number))
+        {
+            <p class="section-head__num" aria-hidden="true">@number</p>
+        }
+        <h2 id="@id">@title</h2>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(sub))
+    {
+        <p class="section-head__sub">@sub</p>
+    }
+</div>

@@ -115,21 +115,21 @@
 .stepper-step.is-complete .stepper-node {
   background: var(--color-success);
   border-color: var(--color-success);
-  color: #ffffff;
+  color: var(--paper-raised);
 }
 
 .stepper-step.is-active .stepper-node {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-primary-contrast);
   box-shadow: 0 0 0 4px var(--color-primary-100);
   animation: pulseNode 2s infinite ease-out;
 }
 
 @keyframes pulseNode {
-  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); }
-  70% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  0% { box-shadow: 0 0 0 0 var(--vermilion-border-strong); }
+  70% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 .stepper-label {
@@ -319,8 +319,8 @@
 }
 
 .comment-role-tag--admin {
-  background: var(--slate-900);
-  color: #ffffff;
+  background: var(--ink-section);
+  color: var(--paper-on-ink);
 }
 
 .comment-role-tag--technician {
@@ -406,11 +406,11 @@
 
 .rating-star-btn:hover {
   transform: scale(1.2);
-  color: #f59e0b;
+  color: var(--progress-hover);
 }
 
 .rating-star-btn.is-active {
-  color: #f59e0b;
+  color: var(--progress);
 }
 
 .rating-star-btn:active {
@@ -421,7 +421,7 @@
 .rating-static-stars {
   display: inline-flex;
   gap: 4px;
-  color: #f59e0b;
+  color: var(--progress);
 }
 
 .rating-static-stars svg {

@@ -1,185 +1,167 @@
 @model IEnumerable<JanSamadhan.Models.Complaint>
 @{
-    ViewData["Title"] = "My Complaints — JanSamadhan";
+    ViewData["Title"] = "My cases — JanSamadhan";
     var totalCount = ViewBag.TotalCount ?? Model.Count();
     var pendingCount = ViewBag.PendingCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Pending);
     var inProgressCount = ViewBag.InProgressCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.InProgress);
     var fixedCount = ViewBag.FixedCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Fixed);
 }
 
-<!-- Dashboard Header -->
-<div class="dashboard-header">
-    <div>
-        <h1 class="dashboard-title">My Reported Grievances</h1>
-        <p class="dashboard-subtitle">Track your civic complaints, municipal triage, and field resolution proofs.</p>
+<!-- Shared page header -->
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Citizen dashboard</p>
+        <h1 class="page-header__title">My cases</h1>
+        <p class="page-header__sub">Every report you have filed, with its current record.</p>
     </div>
-    <div>
-        <a href="/Complaint/Create" class="dashboard-action-btn">
-            <i class="fas fa-plus" aria-hidden="true"></i>
-            <span>Report New Grievance</span>
+    <div class="page-header__actions">
+        <a href="/Complaint/Create" class="btn btn--primary">
+            <span>Report an issue</span>
         </a>
     </div>
-</div>
+</header>
 
-<!-- 3 KPI Metric Cards -->
-<div class="metrics-grid">
-    <div class="metric-card metric-card--pending">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Pending Triage</span>
-            <span class="metric-card__count">@pendingCount</span>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-clock"></i>
-        </div>
+<!-- Ledger strip: totals at a glance -->
+<dl class="cases-ledger" aria-label="Case totals">
+    <div class="cases-ledger__cell">
+        <dt class="cases-ledger__label">Reported</dt>
+        <dd class="cases-ledger__value">@pendingCount</dd>
     </div>
-
-    <div class="metric-card metric-card--inprogress">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Work In Progress</span>
-            <span class="metric-card__count">@inProgressCount</span>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-screwdriver-wrench"></i>
-        </div>
+    <div class="cases-ledger__cell">
+        <dt class="cases-ledger__label">In progress</dt>
+        <dd class="cases-ledger__value">@inProgressCount</dd>
     </div>
-
-    <div class="metric-card metric-card--fixed">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Resolved & Closed</span>
-            <span class="metric-card__count">@fixedCount</span>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-circle-check"></i>
-        </div>
+    <div class="cases-ledger__cell">
+        <dt class="cases-ledger__label">Fixed</dt>
+        <dd class="cases-ledger__value">@fixedCount</dd>
     </div>
-</div>
+</dl>
 
-<!-- Filter Toolbar (Tabs & Search) -->
-<div class="complaints-toolbar">
-    <!-- Segmented Status Tabs -->
-    <div class="filter-tabs" role="tablist" aria-label="Filter Complaints by Status">
-        <button type="button" class="filter-tab active" data-status="all" role="tab" aria-selected="true">
+<!-- Filter toolbar: text tabs with counts + search -->
+<div class="cases-toolbar">
+    <div class="tabs-record cases-tabs" role="tablist" aria-label="Filter cases by status">
+        <button type="button" class="cases-tab active" data-status="all" role="tab" aria-selected="true">
             <span>All</span>
-            <span class="filter-tab__count">@totalCount</span>
+            <span class="tabs-record__count">@totalCount</span>
         </button>
-        <button type="button" class="filter-tab" data-status="pending" role="tab" aria-selected="false">
-            <span>Pending</span>
-            <span class="filter-tab__count">@pendingCount</span>
+        <button type="button" class="cases-tab" data-status="pending" role="tab" aria-selected="false">
+            <span>Reported</span>
+            <span class="tabs-record__count">@pendingCount</span>
         </button>
-        <button type="button" class="filter-tab" data-status="inprogress" role="tab" aria-selected="false">
-            <span>In Progress</span>
-            <span class="filter-tab__count">@inProgressCount</span>
+        <button type="button" class="cases-tab" data-status="inprogress" role="tab" aria-selected="false">
+            <span>In progress</span>
+            <span class="tabs-record__count">@inProgressCount</span>
         </button>
-        <button type="button" class="filter-tab" data-status="fixed" role="tab" aria-selected="false">
-            <span>Resolved</span>
-            <span class="filter-tab__count">@fixedCount</span>
+        <button type="button" class="cases-tab" data-status="fixed" role="tab" aria-selected="false">
+            <span>Fixed</span>
+            <span class="tabs-record__count">@fixedCount</span>
         </button>
     </div>
 
-    <!-- Client-Side Search Box -->
-    <div class="search-wrapper">
-        <i class="fas fa-magnifying-glass search-icon" aria-hidden="true"></i>
-        <input type="search" 
-               id="complaintSearch" 
-               class="search-input" 
-               placeholder="Search complaints, category, address..." 
-               aria-label="Search complaints" />
+    <div class="field cases-search">
+        <label class="visually-hidden" for="complaintSearch">Search cases</label>
+        <div class="cases-search__wrap">
+            <i class="fas fa-magnifying-glass cases-search__icon" aria-hidden="true"></i>
+            <input type="search"
+                   id="complaintSearch"
+                   class="field__control cases-search__input"
+                   placeholder="Search cases, category, address..."
+                   autocomplete="off" />
+        </div>
     </div>
 </div>
 
 @if (!Model.Any())
 {
-    <!-- Initial Empty State -->
-    <div class="empty-state-card">
-        <div class="empty-state-card__icon" aria-hidden="true">
-            <i class="fas fa-clipboard-list"></i>
+    <!-- Initial empty state: one line + first report action -->
+    <div class="cases-empty">
+        <div class="cases-empty__inner">
+            <p class="cases-empty__line">No cases yet.</p>
+            <a href="/Complaint/Create" class="btn btn--secondary">Report the first one</a>
         </div>
-        <h2 class="empty-state-card__title">No grievances reported yet</h2>
-        <p class="empty-state-card__text">
-            Spot a pothole, broken streetlight, or garbage overflow in your ward? Report it now for automated municipal routing and photo-verified resolution.
-        </p>
-        <a href="/Complaint/Create" class="dashboard-action-btn">
-            <i class="fas fa-plus" aria-hidden="true"></i>
-            <span>File Your First Report (+10 Pts)</span>
-        </a>
     </div>
 }
 else
 {
-    <!-- Desktop Presentation: Clean Table -->
-    <div class="complaints-table-container">
-        <table class="complaints-table" aria-label="List of complaints">
+    <!-- Desktop presentation: record table -->
+    <div class="cases-table-wrap">
+        <table class="table-record cases-table">
+            <caption class="visually-hidden">Your reported cases</caption>
+            <colgroup>
+                <col class="cases-table__col-id" />
+                <col class="cases-table__col-category" />
+                <col class="cases-table__col-address" />
+                <col class="cases-table__col-status" />
+                <col class="cases-table__col-age" />
+                <col class="cases-table__col-action" />
+            </colgroup>
             <thead>
                 <tr>
-                    <th scope="col">Case ID</th>
+                    <th scope="col">Case</th>
                     <th scope="col">Category</th>
-                    <th scope="col">Location Address</th>
+                    <th scope="col">Address</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Department</th>
-                    <th scope="col">Proof Photo</th>
-                    <th scope="col" class="text-end">Action</th>
+                    <th scope="col">Age</th>
+                    <th scope="col"><span class="visually-hidden">Action</span></th>
                 </tr>
             </thead>
             <tbody id="complaintsTableBody">
                 @foreach (var c in Model)
                 {
-                    var statusKey = c.Status.ToString().ToLower();
-                    var statusClass = statusKey switch
-                    {
-                        "pending" => "status-pill--pending",
-                        "inprogress" => "status-pill--inprogress",
-                        "fixed" => "status-pill--fixed",
-                        _ => "status-pill--pending"
-                    };
+                    var statusKey = c.Status.ToString().ToLowerInvariant();
+                    var stampText = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In progress"
+                        : c.Status == JanSamadhan.Models.ComplaintStatus.Fixed ? "Fixed"
+                        : "Reported";
+                    var stampTone = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "progress"
+                        : c.Status == JanSamadhan.Models.ComplaintStatus.Fixed ? "fixed"
+                        : "reported";
+                    var address = string.IsNullOrWhiteSpace(c.Address) ? "Location pinned on GIS map" : c.Address;
+                    var department = string.IsNullOrWhiteSpace(c.Department?.Name) ? "Pending routing" : c.Department!.Name;
+                    var detailsUrl = Url.Action("Details", new { id = c.ComplaintId });
+                    var localCreated = c.CreatedAt.ToLocalTime();
+                    var ageDays = (int)Math.Floor((DateTime.Now - localCreated).TotalDays);
+                    var ageText = ageDays <= 0 ? "Today" : ageDays == 1 ? "1 day" : $"{ageDays} days";
+                    var searchData = $"{c.ComplaintId} JS-{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name} {stampText}".ToLowerInvariant();
 
-                    <tr class="complaint-row" 
-                        data-status="@statusKey" 
-                        data-search="@($"{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name}".ToLower())">
-                        <td>
-                            <strong class="text-dark">#JS-@c.ComplaintId</strong>
-                            <div class="text-muted" style="font-size: 0.75rem;">
-                                @c.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")
-                            </div>
+                    <tr class="complaint-row case-row"
+                        data-status="@statusKey"
+                        data-search="@searchData">
+                        <th scope="row" class="case-row__id-cell">
+                            <a class="case-row__id" href="@detailsUrl" aria-label="Open case JS-@c.ComplaintId">JS-@c.ComplaintId</a>
+                        </th>
+                        <td class="case-row__category-cell">
+                            <span class="case-row__category" title="@c.ProblemType">@c.ProblemType</span>
+                            <span class="case-row__department" title="@department">@department</span>
                         </td>
-                        <td>
-                            <span class="category-pill">
-                                @c.ProblemType
-                            </span>
+                        <td class="case-row__address-cell">
+                            <span class="case-row__address" title="@address">@address</span>
                         </td>
-                        <td>
-                            <div class="d-flex align-items-center gap-1 text-truncate" style="max-width: 260px;" title="@c.Address">
-                                <i class="fas fa-map-pin text-primary me-1" aria-hidden="true"></i>
-                                <span>@(string.IsNullOrWhiteSpace(c.Address) ? "Location pinned on GIS map" : c.Address)</span>
-                            </div>
+                        <td class="case-row__status-cell">
+                            <span class="stamp stamp--@stampTone"><span class="stamp__word">@stampText</span></span>
                         </td>
-                        <td>
-                            <span class="status-pill @statusClass">
-                                @(c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : c.Status.ToString())
-                            </span>
+                        <td class="case-row__age-cell">
+                            <time class="case-row__age" datetime="@c.CreatedAt.ToString("o")" title="@localCreated.ToString("MMM dd, yyyy")">@ageText</time>
                         </td>
-                        <td>
-                            <span class="text-muted small">
-                                @(c.Department?.Name ?? "Pending Routing")
-                            </span>
-                        </td>
-                        <td>
-                            @if (!string.IsNullOrEmpty(c.PhotoPath))
-                            {
-                                <a href="@c.PhotoPath" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-light border p-1 rounded d-inline-flex align-items-center gap-1" title="View uploaded evidence">
-                                    <i class="fas fa-image text-primary" aria-hidden="true"></i>
-                                    <span class="small">View</span>
+                        <td class="case-row__actions-cell">
+                            <div class="case-row__actions">
+                                @if (!string.IsNullOrEmpty(c.PhotoPath))
+                                {
+                                    <a class="case-row__icon-link case-row__proof"
+                                       href="@c.PhotoPath"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       aria-label="View proof photo for JS-@c.ComplaintId"
+                                       title="View proof photo">
+                                        <i class="fas fa-image" aria-hidden="true"></i>
+                                    </a>
+                                }
+                                <a class="case-row__icon-link case-row__open"
+                                   href="@detailsUrl"
+                                   aria-label="Open case JS-@c.ComplaintId"
+                                   title="Open case">
+                                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
                                 </a>
-                            }
-                            else
-                            {
-                                <span class="text-muted small">—</span>
-                            }
-                        </td>
-                        <td class="text-end">
-                            <a href="@Url.Action("Details", new { id = c.ComplaintId })" class="table-action-btn">
-                                <span>Track Case</span>
-                                <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                            </a>
+                            </div>
                         </td>
                     </tr>
                 }
@@ -187,57 +169,47 @@ else
         </table>
     </div>
 
-    <!-- Mobile Presentation: Responsive Cards -->
-    <div class="complaints-cards-container" id="complaintsCardsContainer">
+    <!-- Mobile presentation: ruled rows, full-row link -->
+    <div class="cases-list" id="complaintsCardsContainer">
         @foreach (var c in Model)
         {
-            var statusKey = c.Status.ToString().ToLower();
-            var statusClass = statusKey switch
-            {
-                "pending" => "status-pill--pending",
-                "inprogress" => "status-pill--inprogress",
-                "fixed" => "status-pill--fixed",
-                _ => "status-pill--pending"
-            };
+            var statusKey = c.Status.ToString().ToLowerInvariant();
+            var stampText = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In progress"
+                : c.Status == JanSamadhan.Models.ComplaintStatus.Fixed ? "Fixed"
+                : "Reported";
+            var stampTone = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "progress"
+                : c.Status == JanSamadhan.Models.ComplaintStatus.Fixed ? "fixed"
+                : "reported";
+            var address = string.IsNullOrWhiteSpace(c.Address) ? "Location pinned on GIS map" : c.Address;
+            var detailsUrl = Url.Action("Details", new { id = c.ComplaintId });
+            var searchData = $"{c.ComplaintId} JS-{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name} {stampText}".ToLowerInvariant();
 
-            <article class="mobile-complaint-card complaint-card" 
-                     data-status="@statusKey" 
-                     data-search="@($"{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name}".ToLower())">
-                <div class="mobile-card__head">
-                    <span class="category-pill">
-                        <strong>#JS-@c.ComplaintId</strong> &middot; @c.ProblemType
+            <a class="case-card-row complaint-card"
+               data-status="@statusKey"
+               data-search="@searchData"
+               href="@detailsUrl"
+               aria-label="Open case JS-@c.ComplaintId, @c.ProblemType">
+                <span class="case-card-row__main">
+                    <span class="case-card-row__line">
+                        <span class="case-card-row__id">JS-@c.ComplaintId</span>
+                        <span class="case-card-row__category" title="@c.ProblemType">@c.ProblemType</span>
                     </span>
-                    <span class="status-pill @statusClass">
-                        @(c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : c.Status.ToString())
-                    </span>
-                </div>
-
-                <div class="mobile-card__address">
-                    <i class="fas fa-location-dot" aria-hidden="true"></i>
-                    <span>@(string.IsNullOrWhiteSpace(c.Address) ? "Location pinned on GIS map" : c.Address)</span>
-                </div>
-
-                <div class="mobile-card__meta">
-                    <span><i class="fas fa-building me-1" aria-hidden="true"></i>@(c.Department?.Name ?? "Pending Routing")</span>
-                    <span><i class="fas fa-calendar-day me-1" aria-hidden="true"></i>@c.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</span>
-                </div>
-
-                <a href="@Url.Action("Details", new { id = c.ComplaintId })" class="mobile-card__action-btn">
-                    <span>View Timeline & Proofs</span>
-                    <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                </a>
-            </article>
+                    <span class="case-card-row__address" title="@address">@address</span>
+                </span>
+                <span class="case-card-row__aside">
+                    <span class="stamp stamp--@stampTone"><span class="stamp__word">@stampText</span></span>
+                    <i class="fas fa-chevron-right case-card-row__chevron" aria-hidden="true"></i>
+                </span>
+            </a>
         }
     </div>
 
-    <!-- No Search Results Found Alert -->
-    <div class="empty-state-card" id="noFilterResultsCard" style="display: none;">
-        <div class="empty-state-card__icon" aria-hidden="true">
-            <i class="fas fa-filter"></i>
+    <!-- No search/filter results state -->
+    <div class="cases-empty" id="noFilterResultsCard" style="display: none;">
+        <div class="cases-empty__inner">
+            <p class="cases-empty__line">No matching cases.</p>
+            <button type="button" class="btn btn--secondary" id="btnResetFilters">Reset filters</button>
         </div>
-        <h2 class="empty-state-card__title">No matching complaints found</h2>
-        <p class="empty-state-card__text">Try adjusting your search query or switching to another status tab.</p>
-        <button type="button" class="dashboard-action-btn" id="btnResetFilters">Reset Filters</button>
     </div>
 }
 
@@ -248,7 +220,7 @@ else
 @section Scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const tabs = document.querySelectorAll('.filter-tab');
+        const tabs = document.querySelectorAll('.cases-tab');
         const searchInput = document.getElementById('complaintSearch');
         const rows = document.querySelectorAll('.complaint-row');
         const cards = document.querySelectorAll('.complaint-card');
@@ -261,7 +233,7 @@ else
         function filterItems() {
             let visibleCount = 0;
 
-            // Filter Desktop Table Rows
+            // Filter desktop table rows
             rows.forEach(row => {
                 const status = row.getAttribute('data-status');
                 const searchData = row.getAttribute('data-search') || '';
@@ -276,7 +248,7 @@ else
                 }
             });
 
-            // Filter Mobile Cards
+            // Filter mobile rows
             cards.forEach(card => {
                 const status = card.getAttribute('data-status');
                 const searchData = card.getAttribute('data-search') || '';
@@ -290,13 +262,13 @@ else
                 }
             });
 
-            // Show or Hide No Results State
+            // Show or hide the no-results state
             if (noResults) {
                 noResults.style.display = (visibleCount === 0 && (rows.length > 0)) ? 'block' : 'none';
             }
         }
 
-        // Tab Clicking
+        // Tab selection
         tabs.forEach(tab => {
             tab.addEventListener('click', function () {
                 tabs.forEach(t => {
@@ -310,7 +282,7 @@ else
             });
         });
 
-        // Search Input
+        // Search input
         if (searchInput) {
             searchInput.addEventListener('input', function () {
                 currentQuery = this.value.trim().toLowerCase();
@@ -318,7 +290,7 @@ else
             });
         }
 
-        // Reset Filters Button
+        // Reset filters
         if (resetBtn) {
             resetBtn.addEventListener('click', function () {
                 currentStatus = 'all';

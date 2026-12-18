@@ -1,0 +1,30 @@
+@* One sample case file: JS-2481. Illustrative values only; no database reads. *@
+<article class="case-card" aria-labelledby="case-card-title">
+    <div class="case-card__top">
+        <span class="case-card__id">JS-2481</span>
+        @await Html.PartialAsync("_Stamp", new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" })
+    </div>
+    <h2 class="case-card__title" id="case-card-title">Streetlight not working</h2>
+    <p class="case-card__meta">
+        <span>Ward 12 · M.G. Road</span>
+        <span aria-hidden="true">/</span>
+        <span>Electrical maintenance</span>
+    </p>
+    <dl class="case-card__timeline">
+        <div class="case-card__row">
+            <dt class="case-card__time">09:12</dt>
+            <dd class="case-card__event">Reported with a photo</dd>
+        </div>
+        <div class="case-card__row">
+            <dt class="case-card__time">11:40</dt>
+            <dd class="case-card__event">Assigned to R. Kumar</dd>
+        </div>
+        <div class="case-card__row">
+            <dt class="case-card__time">16:05</dt>
+            <dd class="case-card__event">Fixed · proof attached</dd>
+        </div>
+    </dl>
+    <p class="case-card__link">
+        <a class="text-link" href="#record">Open the case record <span class="text-link__arrow" aria-hidden="true">→</span></a>
+    </p>
+</article>

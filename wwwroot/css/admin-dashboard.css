@@ -334,7 +334,7 @@
   margin-bottom: var(--space-6);
 }
 
-/* High-Craft Leaderboard Badges & Avatars */
+/* Leaderboard badges, avatars, and points */
 .rank-badge {
   width: 32px;
   height: 32px;
@@ -344,48 +344,49 @@
   border-radius: 50%;
   font-size: 0.8rem;
   font-weight: var(--weight-bold);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-xs);
 }
 
 .rank-badge--1 {
-  background: linear-gradient(135deg, #fef08a 0%, #fde047 50%, #eab308 100%);
-  color: #713f12;
-  border: 1.5px solid #ca8a04;
-  box-shadow: 0 2px 6px rgba(234, 179, 8, 0.25);
+  background: var(--vermilion-soft);
+  color: var(--vermilion);
+  border: 1.5px solid var(--vermilion-border-strong);
+  box-shadow: var(--shadow-xs);
 }
 
 .rank-badge--2 {
-  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 50%, #cbd5e1 100%);
-  color: #334155;
-  border: 1.5px solid #94a3b8;
-  box-shadow: 0 2px 4px rgba(148, 163, 184, 0.2);
+  background: var(--paper-deep);
+  color: var(--ink-2);
+  border: 1.5px solid var(--rule-strong);
+  box-shadow: var(--shadow-xs);
 }
 
 .rank-badge--3 {
-  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 50%, #f97316 100%);
-  color: #7c2d12;
-  border: 1.5px solid #ea580c;
-  box-shadow: 0 2px 4px rgba(249, 115, 22, 0.2);
+  background: var(--progress-bg);
+  color: var(--progress);
+  border: 1.5px solid var(--progress-border);
+  box-shadow: var(--shadow-xs);
 }
 
 .admin-avatar-sm {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  color: #ffffff;
+  background: var(--vermilion);
+  color: var(--paper-raised);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.8rem;
   font-weight: 700;
   flex-shrink: 0;
-  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.2);
+  box-shadow: var(--shadow-xs);
 }
 
 .admin-avatar-sm--citizen {
-  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
-  box-shadow: 0 1px 3px rgba(71, 85, 105, 0.2);
+  background: var(--ink-2);
+  color: var(--paper-raised);
+  box-shadow: var(--shadow-xs);
 }
 
 .points-pill {
@@ -393,9 +394,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  background: rgba(234, 179, 8, 0.12);
-  color: #854d0e;
-  border: 1px solid rgba(234, 179, 8, 0.28);
+  background: var(--progress-bg);
+  color: var(--progress);
+  border: 1px solid var(--progress-border);
   border-radius: var(--radius-pill);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
@@ -413,7 +414,7 @@
 .density-map-canvas {
   width: 100%;
   height: 340px;
-  background: #f8fafc;
+  background: var(--paper-deep);
 }
 
 /* High-Contrast Semantic Status Pills */

@@ -1,356 +1,659 @@
 @{
-    ViewData["Title"] = "JanSamadhan — Civic issue reporting and resolution";
+    Layout = "_LandingLayout";
+    ViewData["Title"] = "JanSamadhan — Report and track civic issues";
+    ViewData["Description"] = "Report a pothole, streetlight, water leak, or sanitation issue. Follow the case, see the crew, and check the proof when it is fixed.";
     ViewData["HideDefaultNav"] = true;
     ViewData["FullWidth"] = true;
-    var isAuthenticated = Context.User?.Identity?.IsAuthenticated ?? false;
-    var isAdmin = Context.User?.IsInRole("Admin") ?? false;
-    var isTechnician = Context.User?.IsInRole("Technician") ?? false;
 }
 
-<div class="landing-page" id="top">
-    <header class="landing-header">
-        <div class="landing-shell landing-header__inner">
-            <a class="landing-brand" href="/" aria-label="JanSamadhan home">
-                <span class="landing-brand__mark" aria-hidden="true">
-                    <i class="fas fa-landmark"></i>
-                </span>
-                <span class="landing-brand__name">JanSamadhan</span>
-            </a>
+<aside class="service-strip" id="top" aria-label="Service status">
+    <div class="landing-shell service-strip__inner">
+        <span>Municipal grievance redressal</span>
+        <span class="service-strip__meta">Open 24/7 · All wards</span>
+    </div>
+</aside>
 
-            <nav class="landing-nav" aria-label="Primary">
-                <a href="#stakeholders">Who it’s for</a>
-                <a href="#how-it-works">How it works</a>
-                <a href="#platform">Platform</a>
+<header class="site-header">
+    <div class="landing-shell site-header__inner">
+        <a class="brand" href="#top" aria-label="JanSamadhan home">
+            <span class="brand__mark" aria-hidden="true">JS</span>
+            <span class="brand__word">JanSamadhan</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+            <a href="#lifecycle">How it works</a>
+            <a href="#map">The map</a>
+            <a href="#operations">For departments</a>
+            <a href="#audiences">For crews</a>
+        </nav>
+
+        <div class="site-actions">
+            <a class="site-actions__signin" href="/Account/Login">Sign in</a>
+            <a class="btn btn--primary" href="/Complaint/Create">Report an issue</a>
+            <button type="button"
+                    class="theme-toggle"
+                    data-theme-toggle
+                    aria-pressed="false"
+                    aria-label="Switch to dark theme"
+                    title="Switch to dark theme"
+                    hidden>
+                <svg data-theme-icon="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.2 8.2 0 1 0 20 14.5Z" />
+                </svg>
+                <svg data-theme-icon="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7" />
+                </svg>
+            </button>
+            <button type="button"
+                    class="menu-trigger"
+                    data-menu-trigger
+                    aria-label="Open menu"
+                    aria-controls="site-menu"
+                    hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+            </button>
+        </div>
+    </div>
+</header>
+
+<main id="main-content">
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero__frame">
+            <div class="hero__paper">
+                <div class="hero__copy">
+                    <p class="hero__meta hero__reveal">A public record of city repairs</p>
+                    <h1 class="hero__title hero__reveal" id="hero-title">
+                        <span class="hero__title-line">Every pothole</span>
+                        <span class="hero__title-line">gets a <span class="hero__title-accent">number.</span></span>
+                    </h1>
+                    <p class="hero__lede hero__reveal">Report a broken street, a dark corner, or a blocked drain. JanSamadhan turns it into a tracked municipal case — with a crew, a deadline, and photo proof when the work is done.</p>
+                    <div class="hero__actions hero__reveal">
+                        <a class="btn btn--primary" href="/Complaint/Create">Report an issue</a>
+                        <a class="text-link" href="#lifecycle">See how a case moves <span class="text-link__arrow" aria-hidden="true">↓</span></a>
+                    </div>
+                    <p class="hero__note hero__reveal">Reporting takes about a minute. You'll need an account to file and follow a case.</p>
+                    <dl class="hero__facts hero__reveal">
+                        <div class="hero__fact">
+                            <dt>24/7</dt>
+                            <dd>Intake open</dd>
+                        </div>
+                        <div class="hero__fact">
+                            <dt>4</dt>
+                            <dd>Role types</dd>
+                        </div>
+                        <div class="hero__fact">
+                            <dt>2</dt>
+                            <dd>Proof photos per fix</dd>
+                        </div>
+                        <div class="hero__fact">
+                            <dt>5</dt>
+                            <dd>Hand-off steps</dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="hero__media">
+                <picture>
+                    <source media="(max-width: 767px)" srcset="~/img/hero-wallpaper-780.webp" width="780" height="1200" />
+                    <img src="~/img/hero-wallpaper-1440.webp" width="1440" height="900" alt="" fetchpriority="high" decoding="async" />
+                </picture>
+            </div>
+
+            <div class="hero__card-anchor">
+                <partial name="_CaseCard" />
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-section--muted" id="lifecycle" aria-labelledby="lifecycle-title">
+        <div class="landing-shell">
+            <partial name="_SectionHead" model='new Dictionary<string, string> { ["number"] = "01", ["title"] = "A case is not a black box.", ["sub"] = "Every hand-off is stamped with a time and a name.", ["id"] = "lifecycle-title" }' />
+            <div class="landing-section__body">
+                <div class="lifecycle" data-lifecycle>
+                    <span class="lifecycle__track" aria-hidden="true">
+                        <span class="lifecycle__progress" data-lifecycle-progress></span>
+                    </span>
+                    <ol class="lifecycle__steps">
+                        <li class="lifecycle__step">
+                            <span class="lifecycle__dot" aria-hidden="true"><span class="lifecycle__dot-overlay" data-lifecycle-dot></span></span>
+                            <span class="lifecycle__time">09:12</span>
+                            <h3 class="lifecycle__label">Reported</h3>
+                            <p class="lifecycle__desc">A resident adds a photo, a pin, and a description.</p>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Reported", ["tone"] = "reported" }' />
+                        </li>
+                        <li class="lifecycle__step">
+                            <span class="lifecycle__dot" aria-hidden="true"><span class="lifecycle__dot-overlay" data-lifecycle-dot></span></span>
+                            <span class="lifecycle__time">09:14</span>
+                            <h3 class="lifecycle__label">Routed</h3>
+                            <p class="lifecycle__desc">Category rules send it to the department that owns the work.</p>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Routed", ["tone"] = "progress" }' />
+                        </li>
+                        <li class="lifecycle__step">
+                            <span class="lifecycle__dot" aria-hidden="true"><span class="lifecycle__dot-overlay" data-lifecycle-dot></span></span>
+                            <span class="lifecycle__time">11:40</span>
+                            <h3 class="lifecycle__label">Assigned</h3>
+                            <p class="lifecycle__desc">A crew lead takes the case and sees the location.</p>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Assigned", ["tone"] = "progress" }' />
+                        </li>
+                        <li class="lifecycle__step">
+                            <span class="lifecycle__dot" aria-hidden="true"><span class="lifecycle__dot-overlay" data-lifecycle-dot></span></span>
+                            <span class="lifecycle__time">16:05</span>
+                            <h3 class="lifecycle__label">Fixed</h3>
+                            <p class="lifecycle__desc">The crew attaches the after photo. The proof gate opens.</p>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' />
+                        </li>
+                        <li class="lifecycle__step">
+                            <span class="lifecycle__dot" aria-hidden="true"><span class="lifecycle__dot-overlay" data-lifecycle-dot></span></span>
+                            <span class="lifecycle__time">18:22</span>
+                            <h3 class="lifecycle__label">Rated</h3>
+                            <p class="lifecycle__desc">The resident rates the resolution. The record closes.</p>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Rated", ["tone"] = "outline" }' />
+                        </li>
+                    </ol>
+                    <p class="lifecycle__footnote">Times from example case JS-2481.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section" id="proof" aria-labelledby="proof-title">
+        <div class="landing-shell">
+            <partial name="_SectionHead" model='new Dictionary<string, string> { ["number"] = "02", ["title"] = "The proof is part of the case.", ["sub"] = "Crews attach a completion photo before a case can close. Residents see the same image the city sees.", ["id"] = "proof-title" }' />
+            <div class="landing-section__body">
+                <div class="proof-grid">
+                    <div class="proof-visual">
+                        <div class="proof-compare" data-proof-compare>
+                            <div class="proof-compare__frame">
+                                <figure class="proof-compare__panel proof-compare__panel--before">
+                                    <img src="~/img/proof-before.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Illustrative before image: a residential street at dusk with the streetlight switched off and the road in shadow." />
+                                    <figcaption class="proof-compare__chip">Before</figcaption>
+                                </figure>
+                                <figure class="proof-compare__panel proof-compare__panel--after">
+                                    <img src="~/img/proof-after.webp" width="1200" height="800" loading="lazy" decoding="async" alt="Illustrative after image: the same streetlight switched on, casting warm light across the wet road." />
+                                    <figcaption class="proof-compare__chip">After</figcaption>
+                                </figure>
+                                <span class="proof-compare__handle" aria-hidden="true"></span>
+                            </div>
+                            <input class="proof-compare__range" data-proof-range type="range" min="0" max="100" value="50" step="1" aria-label="Reveal before photo" aria-valuetext="50% before shown" hidden />
+                        </div>
+                        <p class="proof-visual__note">Illustrative example — matched generated pair, not a real case photo.</p>
+                    </div>
+
+                    <div class="proof-meta">
+                        <div class="proof-meta__top">
+                            <span class="proof-meta__id">JS-2481</span>
+                            <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' />
+                        </div>
+                        <h3 class="proof-meta__title">Streetlight not working</h3>
+                        <dl class="proof-meta__list">
+                            <div><dt>Case</dt><dd>JS-2481</dd></div>
+                            <div><dt>Category</dt><dd>Streetlight</dd></div>
+                            <div><dt>Location</dt><dd>Ward 12 · M.G. Road</dd></div>
+                            <div><dt>Department</dt><dd>Electrical maintenance</dd></div>
+                            <div><dt>Reported</dt><dd>12 Mar 2026</dd></div>
+                            <div><dt>Fixed</dt><dd>14 Mar 2026</dd></div>
+                            <div><dt>Rating</dt><dd>5/5</dd></div>
+                        </dl>
+                        <a class="text-link proof-meta__link" href="#record">View the record <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-section--muted" id="audiences" aria-labelledby="audiences-title">
+        <div class="landing-shell">
+            <partial name="_SectionHead" model='new Dictionary<string, string> { ["number"] = "03", ["title"] = "One record. Three kinds of work.", ["sub"] = "Residents report. Departments route. Crews close with proof.", ["id"] = "audiences-title" }' />
+            <div class="landing-section__body">
+                <div class="audiences-grid">
+                    <article class="audience-panel audience-panel--resident">
+                        <div>
+                            <p class="audience-panel__eyebrow"><span aria-hidden="true">01 · </span>Residents</p>
+                            <h3 class="audience-panel__title audience-panel__title--lead">Report once. Follow every hand-off.</h3>
+                            <p class="audience-panel__body">A photo, a pin, and a description. The case keeps its number from report to repair.</p>
+                        </div>
+                        <a class="text-link audience-panel__link" href="/Account/Register">Create a citizen account <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                    </article>
+                    <article class="audience-panel">
+                        <div>
+                            <p class="audience-panel__eyebrow"><span aria-hidden="true">02 · </span>Departments</p>
+                            <h3 class="audience-panel__title">See the queue before it becomes a backlog.</h3>
+                            <p class="audience-panel__body">Filter by ward, category, and age. Assign the right crew from the same record.</p>
+                        </div>
+                        <a class="text-link audience-panel__link" href="/Account/AdminLogin">Staff sign in <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                    </article>
+                    <article class="audience-panel">
+                        <div>
+                            <p class="audience-panel__eyebrow"><span aria-hidden="true">03 · </span>Crews</p>
+                            <h3 class="audience-panel__title">The job, the address, and the proof — on one screen.</h3>
+                            <p class="audience-panel__body">Claim work, navigate, and attach the after photo before you close it.</p>
+                        </div>
+                        <a class="text-link audience-panel__link" href="/Account/TechnicianLogin">Crew sign in <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                    </article>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section" id="map" aria-labelledby="map-title">
+        <div class="landing-shell">
+            <partial name="_SectionHead" model='new Dictionary<string, string> { ["number"] = "04", ["title"] = "The map is the record.", ["sub"] = "Every case is pinned. Clusters show where the city is under pressure.", ["id"] = "map-title" }' />
+            <div class="landing-section__body">
+                <div class="map-grid">
+                    <div class="map-visual">
+                        <div class="map-poster">
+                            <svg id="map-poster" class="map-svg" viewBox="0 0 720 540" aria-hidden="true" focusable="false">
+                                <path class="map-ward" d="M92 62 L250 42 L420 54 L574 44 L640 122 L654 268 L616 402 L500 478 L330 496 L170 468 L76 370 L60 212 Z" />
+                                <path class="map-park" d="M118 104 C154 88 206 96 224 130 C240 164 220 204 184 214 C150 224 110 210 98 178 C86 146 92 118 118 104 Z" />
+                                <circle class="map-park__tree" cx="138" cy="146" r="10" />
+                                <circle class="map-park__tree" cx="176" cy="122" r="12" />
+                                <circle class="map-park__tree" cx="190" cy="168" r="9" />
+                                <g class="map-streets">
+                                    <path d="M252 46 C256 180 262 320 276 480" />
+                                    <path d="M402 54 C396 180 392 320 380 494" />
+                                    <path d="M540 46 C530 180 520 320 488 484" />
+                                    <path d="M80 180 C240 168 420 176 636 150" />
+                                    <path d="M70 330 C230 318 420 322 646 294" />
+                                    <path d="M130 448 C260 430 400 436 540 418" />
+                                </g>
+                                <path class="map-arterial-bank" d="M42 374 C190 340 300 300 420 256 C520 220 600 190 678 140" />
+                                <path class="map-arterial" d="M42 374 C190 340 300 300 420 256 C520 220 600 190 678 140" />
+                                <g class="map-cases">
+                                    <rect class="map-case map-case--reported" x="313" y="103" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--reported" x="469" y="113" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--reported" x="205" y="353" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--reported" x="587" y="311" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--progress" x="325" y="295" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--progress" x="147" y="239" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--progress" x="415" y="409" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--progress" x="551" y="365" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--fixed" x="181" y="425" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--fixed" x="295" y="415" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--fixed" x="465" y="355" width="10" height="10" rx="1" />
+                                    <rect class="map-case map-case--fixed" x="595" y="221" width="10" height="10" rx="1" />
+                                </g>
+                                <text class="map-svg__label" x="630" y="82" text-anchor="end">WARD 12</text>
+                                <g class="map-pin" data-marker="JS-2481" transform="translate(452 224)">
+                                    <circle class="map-pin__ring" r="25" />
+                                    <circle class="map-pin__body" r="18" />
+                                    <text class="map-pin__num" y="6" text-anchor="middle">1</text>
+                                </g>
+                                <g class="map-pin" data-marker="JS-2476" transform="translate(238 300)">
+                                    <circle class="map-pin__ring" r="25" />
+                                    <circle class="map-pin__body" r="18" />
+                                    <text class="map-pin__num" y="6" text-anchor="middle">2</text>
+                                </g>
+                                <g class="map-pin" data-marker="JS-2469" transform="translate(352 382)">
+                                    <circle class="map-pin__ring" r="25" />
+                                    <circle class="map-pin__body" r="18" />
+                                    <text class="map-pin__num" y="6" text-anchor="middle">3</text>
+                                </g>
+                                <g class="map-pin" data-marker="JS-2463" transform="translate(560 146)">
+                                    <circle class="map-pin__ring" r="25" />
+                                    <circle class="map-pin__body" r="18" />
+                                    <text class="map-pin__num" y="6" text-anchor="middle">4</text>
+                                </g>
+                                <g class="map-pin" data-marker="JS-2452" transform="translate(132 398)">
+                                    <circle class="map-pin__ring" r="25" />
+                                    <circle class="map-pin__body" r="18" />
+                                    <text class="map-pin__num" y="6" text-anchor="middle">5</text>
+                                </g>
+                            </svg>
+                            <ul class="map-legend" aria-label="Case statuses">
+                                <li><span class="map-legend__dot map-legend__dot--reported" aria-hidden="true"></span>Reported</li>
+                                <li><span class="map-legend__dot map-legend__dot--progress" aria-hidden="true"></span>In progress</li>
+                                <li><span class="map-legend__dot map-legend__dot--fixed" aria-hidden="true"></span>Fixed</li>
+                            </ul>
+                        </div>
+                        <p class="map-caption">Sample ward data. Sign in to see case records.</p>
+                    </div>
+
+                    <div class="map-list">
+                        <div class="case-rows">
+                            <a class="case-row" href="#map-poster" data-case="JS-2481" data-category="Streetlight" data-status="Fixed">
+                                <span class="case-row__num" aria-hidden="true">1</span>
+                                <span class="case-row__content">
+                                    <span class="case-row__top">
+                                        <span class="case-row__id">JS-2481</span>
+                                        <span class="case-row__age">2 days ago</span>
+                                    </span>
+                                    <span class="case-row__bottom">
+                                        <span class="case-row__cat">Streetlight</span>
+                                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' />
+                                    </span>
+                                </span>
+                            </a>
+                            <a class="case-row" href="#map-poster" data-case="JS-2476" data-category="Pothole" data-status="In progress">
+                                <span class="case-row__num" aria-hidden="true">2</span>
+                                <span class="case-row__content">
+                                    <span class="case-row__top">
+                                        <span class="case-row__id">JS-2476</span>
+                                        <span class="case-row__age">3 days ago</span>
+                                    </span>
+                                    <span class="case-row__bottom">
+                                        <span class="case-row__cat">Pothole</span>
+                                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "In progress", ["tone"] = "progress" }' />
+                                    </span>
+                                </span>
+                            </a>
+                            <a class="case-row" href="#map-poster" data-case="JS-2469" data-category="Water Disposal" data-status="In progress">
+                                <span class="case-row__num" aria-hidden="true">3</span>
+                                <span class="case-row__content">
+                                    <span class="case-row__top">
+                                        <span class="case-row__id">JS-2469</span>
+                                        <span class="case-row__age">5 days ago</span>
+                                    </span>
+                                    <span class="case-row__bottom">
+                                        <span class="case-row__cat">Water Disposal</span>
+                                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "In progress", ["tone"] = "progress" }' />
+                                    </span>
+                                </span>
+                            </a>
+                            <a class="case-row" href="#map-poster" data-case="JS-2463" data-category="Traffic Signal" data-status="Reported">
+                                <span class="case-row__num" aria-hidden="true">4</span>
+                                <span class="case-row__content">
+                                    <span class="case-row__top">
+                                        <span class="case-row__id">JS-2463</span>
+                                        <span class="case-row__age">1 day ago</span>
+                                    </span>
+                                    <span class="case-row__bottom">
+                                        <span class="case-row__cat">Traffic Signal</span>
+                                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Reported", ["tone"] = "reported" }' />
+                                    </span>
+                                </span>
+                            </a>
+                            <a class="case-row" href="#map-poster" data-case="JS-2452" data-category="Sewer Lids" data-status="Fixed">
+                                <span class="case-row__num" aria-hidden="true">5</span>
+                                <span class="case-row__content">
+                                    <span class="case-row__top">
+                                        <span class="case-row__id">JS-2452</span>
+                                        <span class="case-row__age">6 days ago</span>
+                                    </span>
+                                    <span class="case-row__bottom">
+                                        <span class="case-row__cat">Sewer Lids</span>
+                                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' />
+                                    </span>
+                                </span>
+                            </a>
+                        </div>
+                        <p class="visually-hidden" role="status" aria-live="polite" data-map-live></p>
+                        <a class="text-link map-cta" href="/Account/Login">Open the ward map <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-section--muted" id="operations" aria-labelledby="operations-title">
+        <div class="landing-shell">
+            <partial name="_SectionHead" model='new Dictionary<string, string> { ["number"] = "05", ["title"] = "For the people who route the work.", ["sub"] = "The queue, the load, and the oldest case — on one screen.", ["id"] = "operations-title" }' />
+            <div class="landing-section__body">
+                <div class="ops-panel">
+                    <div class="ops-panel__bar">
+                        <span>Operations preview</span>
+                        <span class="ops-panel__staff">Staff only</span>
+                    </div>
+                    <div class="ops-panel__body">
+                        <dl class="ops-ledger">
+                            <div><dt>On record</dt><dd>248</dd></div>
+                            <div><dt>Reported</dt><dd>31</dd></div>
+                            <div><dt>In progress</dt><dd>54</dd></div>
+                            <div><dt>Fixed</dt><dd>163</dd></div>
+                        </dl>
+
+                        <div class="ops-grid">
+                            <div class="ops-queue">
+                                <table class="ops-table">
+                                    <caption class="visually-hidden">Sample queue from the operations preview</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Case</th>
+                                            <th scope="col">Category</th>
+                                            <th scope="col">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row"><span class="ops-table__id">JS-2481</span><span class="ops-table__age">2 days</span></th>
+                                            <td>Streetlight</td>
+                                            <td><partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' /></td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row"><span class="ops-table__id">JS-2476</span><span class="ops-table__age">3 days</span></th>
+                                            <td>Pothole</td>
+                                            <td><partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "In progress", ["tone"] = "progress" }' /></td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row"><span class="ops-table__id">JS-2469</span><span class="ops-table__age">5 days</span></th>
+                                            <td>Water Disposal</td>
+                                            <td><partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "In progress", ["tone"] = "progress" }' /></td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row"><span class="ops-table__id">JS-2463</span><span class="ops-table__age">1 day</span></th>
+                                            <td>Traffic Signal</td>
+                                            <td><partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Reported", ["tone"] = "reported" }' /></td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row"><span class="ops-table__id">JS-2452</span><span class="ops-table__age">6 days</span></th>
+                                            <td>Sewer Lids</td>
+                                            <td><partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "Fixed", ["tone"] = "fixed" }' /></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="ops-side">
+                                <h3 class="ops-subhead">Department load</h3>
+                                <ul class="ops-load">
+                                    <li><span class="ops-load__name">Public Works</span><span class="ops-load__bar"><span style="width: 100%"></span></span><span class="ops-load__val">48</span></li>
+                                    <li><span class="ops-load__name">Traffic Management</span><span class="ops-load__bar"><span style="width: 38%"></span></span><span class="ops-load__val">18</span></li>
+                                    <li><span class="ops-load__name">Utilities</span><span class="ops-load__bar"><span style="width: 56%"></span></span><span class="ops-load__val">27</span></li>
+                                </ul>
+
+                                <figure class="ops-chart">
+                                    <div class="ops-chart__legend">
+                                        <span><span class="ops-chart__swatch ops-chart__swatch--reported" aria-hidden="true"></span>Reported</span>
+                                        <span><span class="ops-chart__swatch ops-chart__swatch--fixed" aria-hidden="true"></span>Fixed</span>
+                                    </div>
+                                    <svg class="ops-chart__svg" viewBox="0 0 260 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                                        <g class="ops-chart__grid">
+                                            <line x1="0" y1="20" x2="260" y2="20" />
+                                            <line x1="0" y1="50" x2="260" y2="50" />
+                                            <line x1="0" y1="80" x2="260" y2="80" />
+                                            <line x1="0" y1="110" x2="260" y2="110" />
+                                        </g>
+                                        <polyline class="ops-chart__line ops-chart__line--reported" vector-effect="non-scaling-stroke" points="0,104 22,101 44,96 66,99 88,88 110,91 132,83 154,86 176,74 198,78 220,68 242,72 260,64" />
+                                        <polyline class="ops-chart__line ops-chart__line--fixed" vector-effect="non-scaling-stroke" points="0,112 22,110 44,107 66,105 88,101 110,99 132,96 154,94 176,88 198,86 220,80 242,77 260,73" />
+                                    </svg>
+                                    <p class="visually-hidden">Sample trend: reported cases stay above fixed cases across the 30-day window.</p>
+                                    <figcaption>Illustrative 30-day trend</figcaption>
+                                </figure>
+                            </div>
+                        </div>
+
+                        <div class="ops-foot">
+                            <a class="text-link" href="/Account/AdminLogin">Staff sign in <span class="text-link__arrow" aria-hidden="true">→</span></a>
+                            <p class="ops-note">Preview uses sample data.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section" id="record" aria-labelledby="record-title">
+        <div class="landing-shell">
+            <div class="record-layout">
+                <div class="record-head">
+                    <p class="section-head__num" aria-hidden="true">06</p>
+                    <h2 id="record-title">What the record contains.</h2>
+                    <p class="section-head__sub">One case file, from the first photo to the final rating.</p>
+                </div>
+
+                <div class="record-table-wrap">
+                    <div class="record-stamp">
+                        <partial name="_Stamp" model='new Dictionary<string, string> { ["text"] = "One case · One record", ["tone"] = "outline" }' />
+                    </div>
+                    <table class="record-table">
+                        <caption class="visually-hidden">Fields in one sample case record</caption>
+                        <tbody>
+                            <tr><th scope="row">Case number</th><td>JS-2481</td></tr>
+                            <tr><th scope="row">Category</th><td>Streetlight</td></tr>
+                            <tr><th scope="row">Location</th><td>Ward 12 · M.G. Road</td></tr>
+                            <tr><th scope="row">Department</th><td>Electrical</td></tr>
+                            <tr><th scope="row">Assigned crew</th><td>R. Kumar</td></tr>
+                            <tr><th scope="row">Status history</th><td>5 events</td></tr>
+                            <tr><th scope="row">Photos</th><td>2</td></tr>
+                            <tr><th scope="row">Resident rating</th><td>5/5</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="record-built">
+                <div class="record-built__row">
+                    <span>Web + data</span>
+                    <p>ASP.NET Core 8 MVC · Razor · EF Core · SQLite</p>
+                </div>
+                <div class="record-built__row">
+                    <span>Trust</span>
+                    <p>Cookie auth · PBKDF2 · 4 role policies · CSRF · server-enforced two-photo proof gate</p>
+                </div>
+                <div class="record-built__row">
+                    <span>Geo + ship</span>
+                    <p>Leaflet + OpenStreetMap · Dockerfile · environment-based config</p>
+                </div>
+                <p class="record-limits">Known limits: single-tenant SQLite, no notifications, no offline mode.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section landing-section--muted" id="faq" aria-labelledby="faq-title">
+        <div class="landing-shell">
+            <div class="faq-layout">
+                <div class="faq-head">
+                    <p class="section-head__num" aria-hidden="true">07</p>
+                    <h2 id="faq-title">Questions people ask before they report.</h2>
+                    <p class="section-head__sub">Short answers about accounts, updates, proof, and emergencies.</p>
+                </div>
+
+                <div class="faq-list">
+                    <details class="faq-item">
+                        <summary>Do I need an account?</summary>
+                        <p class="faq-item__answer">Yes. An account lets you file a case and follow its record. It takes about a minute.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>What happens after I report?</summary>
+                        <p class="faq-item__answer">The case is routed to the department that owns the category. You can see every status change and who made it.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>How long does a fix take?</summary>
+                        <p class="faq-item__answer">It depends on the department and the work. The record shows the age of the case and every update, so you are not guessing.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>Can I report anonymously?</summary>
+                        <p class="faq-item__answer">No. Cases are tied to an account so the city can follow up and the record stays accountable.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>What if the issue is dangerous right now?</summary>
+                        <p class="faq-item__answer">Call 112. JanSamadhan is for non-emergency civic repairs.</p>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-section cta-band" id="report" aria-labelledby="report-title">
+        <span class="cta-band__mark" aria-hidden="true">OPEN 24/7</span>
+        <div class="landing-shell">
+            <div class="section-head">
+                <div class="section-head__copy">
+                    <p class="section-head__num" aria-hidden="true">08</p>
+                    <h2 id="report-title">See something broken? Put it on the record.</h2>
+                </div>
+                <div>
+                    <p class="section-head__sub">A photo, a pin, and a minute. The city takes it from there.</p>
+                    <div class="cta-band__actions">
+                        <a class="btn btn--paper" href="/Complaint/Create">Report an issue</a>
+                        <a class="btn btn--ghost-inverse" href="/Account/Register">Create an account</a>
+                    </div>
+                    <p class="cta-band__note">For emergencies, call <a href="tel:112">112</a>.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="landing-footer" aria-label="Site footer">
+    <div class="landing-shell">
+        <div class="landing-footer__grid">
+            <div class="landing-footer__brand">
+                <a class="brand" href="#top" aria-label="JanSamadhan home">
+                    <span class="brand__mark" aria-hidden="true">JS</span>
+                    <span class="brand__word">JanSamadhan</span>
+                </a>
+                <p class="landing-footer__desc">A civic record for the streets we share. Report an issue, follow the work, and see the proof.</p>
+            </div>
+
+            <nav class="landing-footer__col" aria-labelledby="footer-record">
+                <h2 id="footer-record">The record</h2>
+                <a href="#lifecycle">How it works</a>
+                <a href="#map">The map</a>
+                <a href="#record">Case statuses</a>
+                <a href="#faq">FAQ</a>
             </nav>
 
-            <div class="landing-header__actions">
-                @if (isAuthenticated)
-                {
-                    <a class="landing-button landing-button--primary landing-button--compact"
-                       href="@(isAdmin ? "/Admin" : isTechnician ? "/Technician/Dashboard" : "/Complaint")"
-                       aria-label="@(isAdmin ? "Open the admin dashboard" : isTechnician ? "Open the technician dashboard" : "Open my complaints")">
-                        Dashboard
-                    </a>
-                    <a class="landing-icon-link" href="/Account/Logout" aria-label="Sign out" title="Sign out">
-                        <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                    </a>
-                }
-                else
-                {
-                    <a class="landing-signin" href="/Account/Login">Sign in</a>
-                    <a class="landing-button landing-button--primary landing-button--compact" href="/Complaint/Create">
-                        <i class="fas fa-plus" aria-hidden="true"></i>
-                        Report issue
-                    </a>
-                }
-            </div>
+            <nav class="landing-footer__col" aria-labelledby="footer-access">
+                <h2 id="footer-access">Access</h2>
+                <a href="/Account/Login">Citizen sign in</a>
+                <a href="/Account/Register">Create account</a>
+                <a href="/Account/AdminLogin">Staff sign in</a>
+                <a href="/Account/TechnicianLogin">Crew sign in</a>
+            </nav>
+
+            <nav class="landing-footer__col" aria-labelledby="footer-city">
+                <h2 id="footer-city">City</h2>
+                <a href="#operations">Departments</a>
+                <a href="tel:112">Emergency: 112</a>
+                <a href="#faq">Accessibility</a>
+                <a href="#record">Privacy</a>
+            </nav>
         </div>
-    </header>
 
-    <section class="landing-hero" aria-labelledby="landing-hero-title">
-        <div class="landing-shell landing-hero__grid">
-            <div class="landing-hero__copy">
-                <p class="landing-badge">
-                    <span class="landing-badge__dot" aria-hidden="true"></span>
-                    Civic Redressal Platform
-                </p>
-
-                <h1 class="landing-hero__title" id="landing-hero-title">Civic issues, from report to repair.</h1>
-
-                <p class="landing-hero__lede">
-                    JanSamadhan connects residents to the departments that fix their streets. Report a problem,
-                    follow its progress, and see the proof when the work is done.
-                </p>
-
-                <div class="landing-hero__actions">
-                    <a class="landing-button landing-button--primary" href="/Complaint/Create">
-                        Report a Problem
-                        <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                    </a>
-                    <a class="landing-button landing-button--secondary" href="#platform">Platform Overview</a>
-                </div>
-
-                <p class="landing-hero__note">Built for residents, municipal offices, and field crews.</p>
-            </div>
-
-            <figure class="landing-map">
-                <div class="landing-map__top">
-                    <div>
-                        <p class="landing-map__title">Ward overview</p>
-                        <p class="landing-map__meta">Issues plotted by location</p>
-                    </div>
-                    <span class="landing-map__tag">Illustrative</span>
-                </div>
-
-                <div class="landing-map__canvas" aria-hidden="true">
-                    <svg class="landing-map__streets" viewBox="0 0 480 360" preserveAspectRatio="none">
-                        <defs>
-                            <pattern id="landing-ward-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-                                <path d="M32 0H0V32" fill="none" stroke="rgb(148 163 184 / 0.22)" stroke-width="1" />
-                            </pattern>
-                        </defs>
-                        <rect width="480" height="360" fill="url(#landing-ward-grid)" />
-                        <path vector-effect="non-scaling-stroke" d="M-20 86 L140 86 L214 152 L500 152" />
-                        <path vector-effect="non-scaling-stroke" d="M96 -20 L96 120 L160 196 L160 380" />
-                        <path vector-effect="non-scaling-stroke" d="M300 -20 L300 130 L360 200 L360 380" />
-                        <path vector-effect="non-scaling-stroke" d="M-20 280 L150 280 L230 330 L500 330" />
-                        <path vector-effect="non-scaling-stroke" d="M-20 40 L500 40" />
-                        <path class="is-arterial" vector-effect="non-scaling-stroke" d="M-20 230 L120 230 L210 270 L500 270" />
-                    </svg>
-
-                    <span class="landing-pin landing-pin--pending landing-pin--one">
-                        <span class="landing-pin__dot"></span>
-                        <span class="landing-pin__label">Pothole</span>
-                    </span>
-                    <span class="landing-pin landing-pin--inprogress landing-pin--two">
-                        <span class="landing-pin__dot"></span>
-                        <span class="landing-pin__label">Streetlight</span>
-                    </span>
-                    <span class="landing-pin landing-pin--fixed landing-pin--three">
-                        <span class="landing-pin__dot"></span>
-                        <span class="landing-pin__label">Sanitation</span>
-                    </span>
-                </div>
-
-                <figcaption class="landing-map__legend">
-                    <span class="visually-hidden">Illustrative ward map. </span>
-                    <span class="landing-legend__item"><span class="landing-legend__dot landing-legend__dot--pending"></span>Reported</span>
-                    <span class="landing-legend__item"><span class="landing-legend__dot landing-legend__dot--inprogress"></span>In progress</span>
-                    <span class="landing-legend__item"><span class="landing-legend__dot landing-legend__dot--fixed"></span>Resolved</span>
-                </figcaption>
-            </figure>
+        <div class="landing-footer__bottom">
+            <p>© 2026 JanSamadhan · Bhopal</p>
+            <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+            <p class="landing-footer__legend">
+                <span class="visually-hidden">Case statuses:</span>
+                <span><span class="dot dot--reported" aria-hidden="true"></span>Reported</span>
+                <span><span class="dot dot--progress" aria-hidden="true"></span>In progress</span>
+                <span><span class="dot dot--fixed" aria-hidden="true"></span>Fixed</span>
+            </p>
         </div>
-    </section>
+    </div>
+</footer>
 
-    <section class="landing-section" id="stakeholders" aria-labelledby="landing-stakeholders-title">
-        <div class="landing-shell">
-            <div class="landing-section__head">
-                <h2 id="landing-stakeholders-title">Built for the people who report, route, and repair.</h2>
-                <p>
-                    One shared case file keeps residents, municipal offices, and field crews working from the same facts.
-                </p>
-            </div>
-
-            <div class="landing-stakeholders">
-                <a class="stakeholder-card stakeholder-card--lead" href="/Account/Register">
-                    <div class="stakeholder-card__head">
-                        <span class="landing-icon landing-icon--primary" aria-hidden="true">
-                            <i class="fas fa-user"></i>
-                        </span>
-                        <span class="stakeholder-card__role">For residents</span>
-                    </div>
-                    <h3>Report what you see. Follow what happens next.</h3>
-                    <p class="stakeholder-card__body">
-                        A photo, a description, and a location are enough to start a case. Status changes stay visible
-                        from the first report to the final record.
-                    </p>
-                    <ul class="stakeholder-card__list">
-                        <li><i class="fas fa-check" aria-hidden="true"></i>Photo and map-based reporting</li>
-                        <li><i class="fas fa-check" aria-hidden="true"></i>Status tracking on every report</li>
-                        <li><i class="fas fa-check" aria-hidden="true"></i>Completion proof before a case closes</li>
-                    </ul>
-                    <span class="stakeholder-card__action">
-                        Create a citizen account
-                        <i class="fas fa-arrow-right stakeholder-card__arrow" aria-hidden="true"></i>
-                    </span>
-                </a>
-
-                <div class="landing-stakeholders__side">
-                    <a class="stakeholder-card" href="/Account/AdminLogin">
-                        <div class="stakeholder-card__head">
-                            <span class="landing-icon landing-icon--amber" aria-hidden="true">
-                                <i class="fas fa-building-columns"></i>
-                            </span>
-                            <span class="stakeholder-card__role">For municipal offices</span>
-                        </div>
-                        <h3>See the whole workload, then assign the right crew.</h3>
-                        <p class="stakeholder-card__body">
-                            Map hotspots, route cases by department, and keep an audit trail on every assignment.
-                        </p>
-                        <span class="stakeholder-card__action">
-                            Staff sign in
-                            <i class="fas fa-arrow-right stakeholder-card__arrow" aria-hidden="true"></i>
-                        </span>
-                    </a>
-
-                    <a class="stakeholder-card" href="/Account/TechnicianLogin">
-                        <div class="stakeholder-card__head">
-                            <span class="landing-icon landing-icon--green" aria-hidden="true">
-                                <i class="fas fa-screwdriver-wrench"></i>
-                            </span>
-                            <span class="stakeholder-card__role">For field technicians</span>
-                        </div>
-                        <h3>Get the job, attach the proof, close the loop.</h3>
-                        <p class="stakeholder-card__body">
-                            Assigned work arrives with the location and the citizen’s report attached.
-                        </p>
-                        <span class="stakeholder-card__action">
-                            Technician sign in
-                            <i class="fas fa-arrow-right stakeholder-card__arrow" aria-hidden="true"></i>
-                        </span>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="landing-section landing-section--muted" id="how-it-works" aria-labelledby="landing-how-title">
-        <div class="landing-shell">
-            <div class="landing-section__head">
-                <h2 id="landing-how-title">A short path from report to repair.</h2>
-                <p>Three stages, no black box. Every hand-off stays visible on the case record.</p>
-            </div>
-
-            <ol class="landing-steps">
-                <li class="landing-step landing-step--report">
-                    <span class="landing-step__marker" aria-hidden="true">1</span>
-                    <h3>Report</h3>
-                    <p>Add a photo, a short description, and the location of the issue.</p>
-                </li>
-                <li class="landing-step landing-step--dispatch">
-                    <span class="landing-step__marker" aria-hidden="true">2</span>
-                    <h3>Dispatch</h3>
-                    <p>The case is routed to the department responsible for that category.</p>
-                </li>
-                <li class="landing-step landing-step--resolve">
-                    <span class="landing-step__marker" aria-hidden="true">3</span>
-                    <h3>Resolve</h3>
-                    <p>The field team attaches proof of work, and the record closes with the outcome.</p>
-                </li>
-            </ol>
-        </div>
-    </section>
-
-    <section class="landing-section" id="platform" aria-labelledby="landing-platform-title">
-        <div class="landing-shell">
-            <div class="landing-section__head">
-                <h2 id="landing-platform-title">Every report leaves a record.</h2>
-                <p>The details that turn a complaint into accountable work.</p>
-            </div>
-
-            <div class="landing-capabilities">
-                <article class="capability">
-                    <span class="landing-icon landing-icon--primary" aria-hidden="true">
-                        <i class="fas fa-map-marked-alt"></i>
-                    </span>
-                    <h3>Geospatial triage</h3>
-                    <p>Every report is pinned. Staff can see clusters, spot repeat problems, and send crews where they are needed most.</p>
-                </article>
-
-                <article class="capability">
-                    <span class="landing-icon landing-icon--amber" aria-hidden="true">
-                        <i class="fas fa-route"></i>
-                    </span>
-                    <h3>Department routing</h3>
-                    <p>Category rules send each issue to the office that owns it, so work starts with the right team.</p>
-                </article>
-
-                <article class="capability">
-                    <span class="landing-icon landing-icon--green" aria-hidden="true">
-                        <i class="fas fa-camera"></i>
-                    </span>
-                    <h3>Proof of work</h3>
-                    <p>Field crews attach a completion photo before a case can be closed, giving residents something concrete to check.</p>
-                </article>
-
-                <article class="capability">
-                    <span class="landing-icon landing-icon--slate" aria-hidden="true">
-                        <i class="fas fa-shield-alt"></i>
-                    </span>
-                    <h3>Accountable records</h3>
-                    <p>Assignments, status changes, and outcomes stay on one case file instead of scattering across inboxes.</p>
-                </article>
-            </div>
-
-            <div class="landing-record">
-                <div class="landing-record__intro">
-                    <div class="landing-record__label">
-                        <span>Example record</span>
-                        <span class="status-pill status-pill--inprogress">In progress</span>
-                    </div>
-                    <h3>The case file stays open.</h3>
-                    <p>Status, assignment, and proof live on one record that everyone involved can read.</p>
-                </div>
-
-                <dl class="landing-record__rows">
-                    <div class="landing-record__row">
-                        <dt>Issue</dt>
-                        <dd>Streetlight not working</dd>
-                    </div>
-                    <div class="landing-record__row">
-                        <dt>Location</dt>
-                        <dd>Ward 12 · Market Road</dd>
-                    </div>
-                    <div class="landing-record__row">
-                        <dt>Assigned to</dt>
-                        <dd>Electrical maintenance</dd>
-                    </div>
-                    <div class="landing-record__row">
-                        <dt>Latest update</dt>
-                        <dd>Proof of work attached</dd>
-                    </div>
-                </dl>
-            </div>
-        </div>
-    </section>
-
-    <section class="landing-cta" aria-labelledby="landing-cta-title">
-        <div class="landing-shell landing-cta__inner">
-            <div class="landing-cta__copy">
-                <h2 id="landing-cta-title">See something broken? Put it on the map.</h2>
-                <p>Report it in a few steps. Follow it until the proof is in.</p>
-            </div>
-            <div class="landing-cta__actions">
-                <a class="landing-button landing-button--inverse" href="/Complaint/Create">
-                    Report a Problem
-                    <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                </a>
-                <a class="landing-button landing-button--ghost-inverse" href="/Account/Register">Create an account</a>
-            </div>
-        </div>
-    </section>
-
-    <footer class="landing-footer">
-        <div class="landing-shell">
-            <div class="landing-footer__top">
-                <div class="landing-footer__brand">
-                    <a class="landing-brand" href="/" aria-label="JanSamadhan home">
-                        <span class="landing-brand__mark" aria-hidden="true">
-                            <i class="fas fa-landmark"></i>
-                        </span>
-                        <span class="landing-brand__name">JanSamadhan</span>
-                    </a>
-                    <p>Civic issue reporting and resolution, built around one shared record.</p>
-                </div>
-
-                <nav class="landing-footer__nav" aria-label="Footer">
-                    <div class="landing-footer__group">
-                        <h2 class="landing-footer__heading">Explore</h2>
-                        <a href="#stakeholders">Who it’s for</a>
-                        <a href="#how-it-works">How it works</a>
-                        <a href="#platform">Platform</a>
-                    </div>
-                    <div class="landing-footer__group">
-                        <h2 class="landing-footer__heading">Access</h2>
-                        <a href="/Account/Login">Citizen sign in</a>
-                        <a href="/Account/Register">Create an account</a>
-                        <a href="/Account/TechnicianLogin">Technician sign in</a>
-                        <a href="/Account/AdminLogin">Admin sign in</a>
-                    </div>
-                </nav>
-            </div>
-
-            <div class="landing-footer__bottom">
-                <p>&copy; @DateTime.Now.Year JanSamadhan. Civic redressal for everyone.</p>
-                <a class="landing-footer__top-link" href="#top">
-                    Back to top
-                    <i class="fas fa-arrow-up" aria-hidden="true"></i>
-                </a>
-            </div>
-        </div>
-    </footer>
-</div>
-
-@section Styles {
-    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
-}
+<dialog class="menu-dialog" id="site-menu" data-menu aria-labelledby="site-menu-title">
+    <div class="menu-dialog__head">
+        <span class="menu-dialog__title" id="site-menu-title">Menu</span>
+        <button type="button" class="menu-dialog__close" data-menu-close aria-label="Close menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+                <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    </div>
+    <nav class="menu-dialog__nav" aria-label="Mobile">
+        <a href="#lifecycle">How it works</a>
+        <a href="#map">The map</a>
+        <a href="#operations">For departments</a>
+        <a href="#audiences">For crews</a>
+    </nav>
+    <div class="menu-dialog__actions">
+        <a class="btn btn--primary" href="/Complaint/Create">Report an issue</a>
+        <a class="btn" href="/Account/Login">Sign in</a>
+    </div>
+</dialog>

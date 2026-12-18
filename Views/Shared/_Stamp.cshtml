@@ -1,0 +1,13 @@
+@model System.Collections.Generic.IDictionary<string, string>
+@{
+    var text = Model != null && Model.TryGetValue("text", out var t) && !string.IsNullOrWhiteSpace(t) ? t : "Reported";
+    var tone = Model != null && Model.TryGetValue("tone", out var tn) && !string.IsNullOrWhiteSpace(tn) ? tn : "reported";
+    var date = Model != null && Model.TryGetValue("date", out var d) ? d : "";
+}
+<span class="stamp stamp--@tone">
+    <span class="stamp__word">@text</span>
+    @if (!string.IsNullOrWhiteSpace(date))
+    {
+        <span class="stamp__date">@date</span>
+    }
+</span>

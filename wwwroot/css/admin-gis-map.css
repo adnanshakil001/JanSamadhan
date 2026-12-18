@@ -29,12 +29,10 @@
   z-index: 1000;
   width: 350px;
   max-width: calc(100vw - 32px);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   /* Composite-only transform for panel collapse */
   transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
@@ -42,8 +40,8 @@
 
 .gis-panel-header {
   padding: var(--space-3) var(--space-4);
-  background: rgba(248, 250, 252, 0.8);
-  border-bottom: 1px solid var(--color-border);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -131,34 +129,34 @@
 }
 
 .gis-filter-pill.is-active {
-  background: var(--color-primary);
-  color: #ffffff;
-  border-color: var(--color-primary);
+  background: var(--vermilion);
+  color: var(--paper-raised);
+  border-color: var(--vermilion);
   box-shadow: var(--shadow-xs);
 }
 
 .gis-filter-pill--pending.is-active {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
+  background: var(--reported);
+  border-color: var(--reported);
+  color: var(--paper-raised);
 }
 
 .gis-filter-pill--inprogress.is-active {
-  background: #d97706;
-  border-color: #d97706;
-  color: #ffffff;
+  background: var(--progress);
+  border-color: var(--progress);
+  color: var(--paper-raised);
 }
 
 .gis-filter-pill--fixed.is-active {
-  background: #059669;
-  border-color: #059669;
-  color: #ffffff;
+  background: var(--fixed);
+  border-color: var(--fixed);
+  color: var(--paper-raised);
 }
 
 /* Layer Checklist Box */
 .gis-layer-box {
-  background: rgba(248, 250, 252, 0.7);
-  border: 1px solid var(--color-border);
+  background: var(--paper);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-md);
   padding: var(--space-3);
   margin-top: var(--space-3);
@@ -198,12 +196,10 @@
   width: 380px;
   max-width: calc(100vw - 32px);
   z-index: 1010;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-xl);
-  box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.2);
+  box-shadow: var(--shadow-xl);
   /* Composite-only transform for 60fps entrance */
   transform: translateX(calc(100% + 24px));
   transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
@@ -219,8 +215,8 @@
 
 .gis-drawer-header {
   padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--color-border);
-  background: rgba(248, 250, 252, 0.9);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -267,8 +263,8 @@
 
 .gis-drawer-footer {
   padding: var(--space-4) var(--space-5);
-  border-top: 1px solid var(--color-border);
-  background: rgba(248, 250, 252, 0.9);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
 }
 
 /* ==========================================================================
@@ -279,12 +275,12 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  border: 2.5px solid var(--paper-raised);
+  box-shadow: var(--shadow-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--paper-raised);
   font-size: 10px;
   cursor: pointer;
   /* Composite-only transform for hover */
@@ -296,26 +292,24 @@
 }
 
 .gis-marker-pin--pending {
-  background: #dc2626;
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3);
+  background: var(--reported);
+  box-shadow: 0 0 0 3px var(--reported-bg);
 }
 
 .gis-marker-pin--inprogress {
-  background: #d97706;
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.3);
+  background: var(--progress);
+  box-shadow: 0 0 0 3px var(--progress-bg);
 }
 
 .gis-marker-pin--fixed {
-  background: #059669;
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.3);
+  background: var(--fixed);
+  box-shadow: 0 0 0 3px var(--fixed-bg);
 }
 
 /* Leaflet Custom Tooltip Overrides */
 .leaflet-tooltip.gis-custom-tooltip {
-  background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  color: #ffffff;
+  background: var(--ink-section);
+  color: var(--paper-on-ink);
   border: none;
   border-radius: var(--radius-md);
   padding: 4px 10px;
@@ -326,6 +320,6 @@
 }
 
 .leaflet-tooltip.gis-custom-tooltip::before {
-  border-top-color: rgba(15, 23, 42, 0.92);
+  border-top-color: var(--ink-section);
 }
 

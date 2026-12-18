@@ -3,112 +3,137 @@
     ViewData["HideDefaultNav"] = true;
     ViewData["FullWidth"] = true;
     var hasErrors = !ViewData.ModelState.IsValid;
+    var emailErrors = ViewData.ModelState.TryGetValue("email", out var emailState)
+        ? emailState.Errors.Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).ToList()
+        : new List<string>();
+    var hasEmailError = emailErrors.Count > 0;
+    var passwordErrors = ViewData.ModelState.TryGetValue("password", out var passwordState)
+        ? passwordState.Errors.Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).ToList()
+        : new List<string>();
+    var hasPasswordError = passwordErrors.Count > 0;
 }
 
 <div class="auth-page-root">
-    <div class="auth-grid-bg" aria-hidden="true"></div>
+    <aside class="auth-poster" aria-label="JanSamadhan public notice">
+        <a class="auth-poster__brand" href="/">JanSamadhan</a>
 
-    <div class="auth-container">
-        <main class="auth-card" aria-labelledby="auth-title">
-            <!-- Header -->
-            <header class="auth-card__header">
-                <div class="auth-brand-badge" aria-hidden="true">
-                    <i class="fas fa-landmark"></i>
-                </div>
-                <h1 class="auth-brand-title" id="auth-title">JanSamadhan</h1>
-                <p class="auth-brand-subtitle">Civic Grievance & Municipal Redressal</p>
-                <div class="auth-role-pill auth-role-pill--citizen">
-                    <i class="fas fa-user" aria-hidden="true"></i> Citizen Access
-                </div>
-            </header>
+        <div class="auth-poster__body">
+            <p class="auth-poster__headline">The city keeps a record.</p>
+            <p class="auth-poster__sub">Sign in to report, follow, or close a case.</p>
+        </div>
 
-            <!-- Role Segmented Tab Bar -->
-            <nav class="auth-segmented-nav" aria-label="Portal Selection">
-                <a href="/Account/Login" class="auth-segmented-link active" aria-current="page">Citizen</a>
-                <a href="/Account/TechnicianLogin" class="auth-segmented-link">Technician</a>
-                <a href="/Account/AdminLogin" class="auth-segmented-link">Admin</a>
-            </nav>
+        <div class="auth-poster__foot">
+            <span class="auth-poster__stamp">CITIZEN ACCESS</span>
+            <svg class="auth-poster__map" viewBox="0 0 220 150" fill="none" aria-hidden="true" focusable="false">
+                <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M-8 30 L48 46 L112 38 L172 52 L228 40" />
+                    <path d="M-8 112 L58 86 L120 98 L182 62 L228 74" />
+                    <path d="M36 158 L56 104 L78 54 L104 14" />
+                    <path d="M148 158 L160 106 L186 58 L204 22" />
+                    <path d="M78 128 L120 98 L160 106" />
+                    <path d="M112 38 L120 98" />
+                </g>
+                <g stroke="var(--vermilion-muted)" stroke-width="1.5" stroke-linejoin="round">
+                    <rect x="86" y="64" width="46" height="32" rx="2" stroke-dasharray="4 3" />
+                </g>
+                <circle cx="109" cy="80" r="3" fill="var(--vermilion-muted)" />
+            </svg>
+        </div>
+    </aside>
 
-            <!-- Form Body -->
-            <div class="auth-card__body">
+    <div class="auth-form-column">
+        <div class="auth-form-wrap">
+            <section class="auth-sheet" aria-labelledby="auth-title">
+                <nav class="auth-tabs" aria-label="Portal selection">
+                    <a href="/Account/Login" class="auth-tab is-active" aria-current="page">Citizen</a>
+                    <a href="/Account/AdminLogin" class="auth-tab">Admin</a>
+                    <a href="/Account/TechnicianLogin" class="auth-tab">Technician</a>
+                </nav>
+
+                <header class="auth-head">
+                    <h1 class="auth-title" id="auth-title">Sign in</h1>
+                    <p class="auth-sub">Use the account tied to your reports.</p>
+                </header>
+
                 @if (hasErrors)
                 {
-                    <div class="auth-alert" role="alert" aria-live="assertive">
-                        <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
-                        <div>
+                    <div class="auth-error-summary" id="auth-error-summary" role="alert" aria-labelledby="auth-error-title" tabindex="-1">
+                        <p class="auth-error-summary__title" id="auth-error-title">
+                            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                            <span>There is a problem</span>
+                        </p>
+                        <ul class="auth-error-summary__list">
                             @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
                             {
-                                <div>@err.ErrorMessage</div>
+                                <li>@err.ErrorMessage</li>
                             }
-                        </div>
+                        </ul>
                     </div>
                 }
 
-                <form method="post" action="/Account/Login" autocomplete="on" novalidate>
+                <form class="auth-form" method="post" action="/Account/Login" autocomplete="on" novalidate>
                     @Html.AntiForgeryToken()
 
-                    <div class="auth-form-group">
-                        <label class="auth-label" for="login-email">Email Address</label>
-                        <div class="auth-input-wrapper">
-                            <i class="fas fa-envelope auth-input-icon" aria-hidden="true"></i>
-                            <input class="auth-input" 
-                                   type="email" 
-                                   id="login-email" 
-                                   name="email" 
-                                   placeholder="name@example.com" 
-                                   autocomplete="email" 
-                                   required 
-                                   autofocus />
-                        </div>
+                    <div class="auth-field">
+                        <label class="auth-label" for="login-email">Email</label>
+                        <input class="auth-input"
+                               type="email"
+                               id="login-email"
+                               name="email"
+                               placeholder="name@example.com"
+                               autocomplete="email"
+                               required
+                               aria-invalid="@(hasEmailError ? "true" : null)"
+                               aria-describedby="@(hasEmailError ? "login-email-error" : null)" />
+                        @if (hasEmailError)
+                        {
+                            <p class="auth-field-error" id="login-email-error">
+                                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                                <span>@string.Join(" ", emailErrors)</span>
+                            </p>
+                        }
                     </div>
 
-                    <div class="auth-form-group">
+                    <div class="auth-field">
                         <label class="auth-label" for="login-password">Password</label>
-                        <div class="auth-input-wrapper">
-                            <i class="fas fa-lock auth-input-icon" aria-hidden="true"></i>
-                            <input class="auth-input" 
-                                   type="password" 
-                                   id="login-password" 
-                                   name="password" 
-                                   placeholder="••••••••" 
-                                   autocomplete="current-password" 
-                                   required />
-                            <button type="button" 
-                                    class="auth-password-toggle" 
-                                    aria-label="Toggle password visibility" 
+                        <div class="auth-password">
+                            <input class="auth-input"
+                                   type="password"
+                                   id="login-password"
+                                   name="password"
+                                   autocomplete="current-password"
+                                   required
+                                   aria-invalid="@(hasPasswordError ? "true" : null)"
+                                   aria-describedby="@(hasPasswordError ? "login-password-error" : null)" />
+                            <button type="button"
+                                    class="auth-password-toggle"
+                                    aria-label="Show password"
+                                    aria-controls="login-password"
                                     data-target="login-password">
                                 <i class="fas fa-eye" aria-hidden="true"></i>
                             </button>
                         </div>
+                        @if (hasPasswordError)
+                        {
+                            <p class="auth-field-error" id="login-password-error">
+                                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                                <span>@string.Join(" ", passwordErrors)</span>
+                            </p>
+                        }
                     </div>
 
-                    <div class="auth-row-options">
-                        <label class="auth-checkbox-label">
-                            <input type="checkbox" class="auth-checkbox" id="rememberMe" name="rememberMe" />
-                            <span>Remember me</span>
-                        </label>
-                        <a href="#" class="auth-link small">Forgot password?</a>
-                    </div>
-
-                    <button type="submit" class="auth-submit-btn">
-                        <span>Sign In</span>
-                        <i class="fas fa-arrow-right" aria-hidden="true"></i>
-                    </button>
+                    <button type="submit" class="auth-submit">Sign in</button>
                 </form>
-            </div>
 
-            <!-- Card Footer -->
-            <footer class="auth-card__footer">
-                <span>Don't have an account? </span>
-                <a href="/Account/Register" class="auth-link fw-semibold">Create account</a>
-            </footer>
-        </main>
+                <p class="auth-secondary">
+                    <span>New to JanSamadhan?</span>
+                    <a href="/Account/Register" class="auth-link">Create an account</a>
+                </p>
+            </section>
 
-        <!-- Back to Home -->
-        <div class="text-center">
-            <a href="/" class="auth-back-link">
+            <a class="auth-back" href="/">
                 <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                <span>Back to Homepage</span>
+                <span>Back to home</span>
             </a>
         </div>
     </div>
@@ -120,23 +145,31 @@
 
 @section Scripts {
     <script>
-        document.querySelectorAll('.auth-password-toggle').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var targetId = this.getAttribute('data-target');
-                var input = document.getElementById(targetId);
-                var icon = this.querySelector('i');
-                if (input.type === 'password') {
-                    input.type = 'text';
-                    icon.classList.remove('fa-eye');
-                    icon.classList.add('fa-eye-slash');
-                    this.setAttribute('aria-label', 'Hide password');
-                } else {
-                    input.type = 'password';
-                    icon.classList.remove('fa-eye-slash');
-                    icon.classList.add('fa-eye');
-                    this.setAttribute('aria-label', 'Show password');
-                }
+        (function () {
+            'use strict';
+
+            var summary = document.getElementById('auth-error-summary');
+            if (summary) {
+                summary.focus();
+            }
+
+            document.querySelectorAll('.auth-password-toggle').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var targetId = btn.getAttribute('data-target');
+                    var input = targetId ? document.getElementById(targetId) : null;
+                    if (!input) { return; }
+
+                    var show = input.type === 'password';
+                    input.type = show ? 'text' : 'password';
+
+                    var icon = btn.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('fa-eye', !show);
+                        icon.classList.toggle('fa-eye-slash', show);
+                    }
+                    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+                });
             });
-        });
+        })();
     </script>
 }

@@ -607,8 +607,8 @@
                     // Verify valid geographic coordinates in Central India range
                     if (lat > 15 && lat < 30 && lng > 70 && lng < 85) {
                         const color = props.status === 'Fixed'
-                            ? '#047857'
-                            : (props.status === 'InProgress' ? '#b45309' : '#dc2626');
+                            ? 'var(--fixed)'
+                            : (props.status === 'InProgress' ? 'var(--progress)' : 'var(--reported)');
 
                         const statusClass = props.status === 'Fixed'
                             ? 'status-pill--fixed'
@@ -617,7 +617,7 @@
                         const marker = L.circleMarker([lat, lng], {
                             radius: 8,
                             fillColor: color,
-                            color: '#ffffff',
+                            color: 'var(--paper-raised)',
                             weight: 2,
                             opacity: 1,
                             fillOpacity: 0.85
@@ -625,8 +625,8 @@
 
                         const popupContent = `
                             <div style="font-family: inherit; font-size: 13px; line-height: 1.4; padding: 2px;">
-                                <strong style="font-size: 14px; color: #0f172a;">${props.problemType || 'Civic Issue'}</strong>
-                                <p style="margin: 4px 0 6px 0; color: #64748b;">${props.address || 'Location coordinates registered'}</p>
+                                <strong style="font-size: 14px; color: var(--ink);">${props.problemType || 'Civic Issue'}</strong>
+                                <p style="margin: 4px 0 6px 0; color: var(--ink-3);">${props.address || 'Location coordinates registered'}</p>
                                 <span class="status-pill ${statusClass}" style="display:inline-flex;">${props.status}</span>
                             </div>
                         `;
