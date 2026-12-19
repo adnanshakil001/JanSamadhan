@@ -1,4 +1,7 @@
 @model IEnumerable<dynamic>
+@inject JanSamadhan.Data.ApplicationDbContext DbContext
+@using Microsoft.EntityFrameworkCore
+@using JanSamadhan.Models
 @{
     ViewData["Title"] = "Field performance - JanSamadhan";
     ViewData["HideDefaultNav"] = true;
@@ -9,11 +12,49 @@
     string deptName = ViewBag.DepartmentName as string ?? "Municipal department";
     int points = ViewBag.Points as int? ?? 0;
     string badgeLevel = ViewBag.BadgeLevel as string ?? "Bronze";
-    int rank = 1;
+
+    var technicians = await DbContext.Users.AsNoTracking()
+        .Where(u => u.Role == "Technician")
+        .Select(u => new
+        {
+            u.UserId,
+            u.Name,
+            u.Email,
+            u.Points,
+            u.BadgeLevel,
+            DepartmentName = u.Department != null ? u.Department.Name : "Unassigned",
+            Fixed = u.AssignedComplaints.Count(c => c.Status == ComplaintStatus.Fixed),
+            Pending = u.AssignedComplaints.Count(c => c.Status == ComplaintStatus.Pending || c.Status == ComplaintStatus.InProgress)
+        })
+        .OrderByDescending(u => u.Fixed)
+        .ThenBy(u => u.Pending)
+        .ToListAsync();
+
+    var rows = new List<dynamic>();
+    foreach (var technician in technicians)
+    {
+        rows.Add(new
+        {
+            technician.Name,
+            technician.Email,
+            DepartmentName = string.IsNullOrWhiteSpace(technician.DepartmentName) ? "Unassigned" : technician.DepartmentName,
+            technician.Fixed,
+            technician.Points,
+            technician.BadgeLevel
+        });
+    }
+
+    ViewData["ShowEmail"] = false;
+    ViewData["Caption"] = "Field performance";
+    ViewData["EmptyTitle"] = "No ranked crews yet.";
+    ViewData["EmptyText"] = "Completed and pending cases will appear here as crews close their work.";
+    ViewData["EmptyHref"] = "/Technician/AvailableWork";
+    ViewData["EmptyLabel"] = "View work pool";
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/technician-field.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/scoreboard.css" asp-append-version="true" />
 }
 
 <div class="field-shell field-shell--nav" data-field-page="performance">
@@ -71,72 +112,9 @@
             </div>
         </header>
 
-        @if (!Model.Any())
-        {
-            <section class="field-empty" aria-labelledby="emptyBoardTitle">
-                <p class="field-empty__kicker">Field record</p>
-                <h2 class="field-empty__title" id="emptyBoardTitle">No ranked crews yet.</h2>
-                <p class="field-empty__text">Completed and pending cases will appear here as crews close their work.</p>
-                <a class="btn btn--secondary" href="/Technician/AvailableWork">
-                    <i class="fas fa-inbox" aria-hidden="true"></i>
-                    <span>View work pool</span>
-                </a>
-            </section>
-        }
-        else
-        {
-            <section class="field-board" aria-label="Technician performance">
-                <div class="field-board__head" aria-hidden="true">
-                    <span>Rank</span>
-                    <span>Technician</span>
-                    <span>Fixed / pending</span>
-                    <span>Completion</span>
-                </div>
-
-                <ol class="field-board__list">
-                    @foreach (var technician in Model)
-                    {
-                        int completed = (int)technician.CompletedTasks;
-                        int pendingTasks = (int)technician.PendingTasks;
-                        int total = completed + pendingTasks;
-                        double completion = total > 0 ? Math.Round((double)completed / total * 100, 1) : 0;
-                        string completionValue = completion.ToString("0.0", culture);
-                        string barStyle = $"--bar: {completionValue}%;";
-
-                        <li class="field-board__row @(rank <= 3 ? "is-leading" : "")">
-                            <span class="field-board__rank">#@rank.ToString("00", culture)</span>
-                            <span class="field-board__person">
-                                <span class="field-board__name">@technician.Name</span>
-                                <span class="field-board__dept">@technician.DepartmentName</span>
-                            </span>
-                            <span class="field-board__counts">
-                                <span class="field-board__stat">
-                                    <span class="field-board__stat-label">Fixed</span>
-                                    <strong>@completed</strong>
-                                </span>
-                                <span class="field-board__stat">
-                                    <span class="field-board__stat-label">Pending</span>
-                                    <strong>@pendingTasks</strong>
-                                </span>
-                            </span>
-                            <span class="field-board__progress">
-                                <span class="field-board__bar"
-                                      role="progressbar"
-                                      aria-valuemin="0"
-                                      aria-valuemax="100"
-                                      aria-valuenow="@completionValue"
-                                      aria-label="Completion rate for @technician.Name"
-                                      style="@barStyle">
-                                    <span></span>
-                                </span>
-                                <span class="field-board__percent">@(completionValue)%</span>
-                            </span>
-                        </li>
-                        rank++;
-                    }
-                </ol>
-            </section>
-        }
+        <div class="record-board-page">
+            <partial name="_ScoreboardTable" model="rows" />
+        </div>
     </div>
 
     <nav class="field-bottom-nav" aria-label="Field workspace">

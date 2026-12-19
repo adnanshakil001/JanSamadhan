@@ -1,10 +1,23 @@
 @inject JanSamadhan.Data.ApplicationDbContext DbContext
 @using Microsoft.EntityFrameworkCore
+@using System.Text.Json
 @{
-    ViewData["Title"] = "Geospatial Command Center - JanSamadhan";
+    ViewData["Title"] = "City map - JanSamadhan";
+    ViewData["HideDefaultNav"] = true;
     ViewData["FullWidth"] = true;
 
-    var activeDepartments = await DbContext.Departments.Where(d => d.IsActive).OrderBy(d => d.Name).ToListAsync();
+    var activeDepartments = await DbContext.Departments
+        .AsNoTracking()
+        .Where(d => d.IsActive)
+        .OrderBy(d => d.Name)
+        .ToListAsync();
+
+    var addresses = await DbContext.Complaints
+        .AsNoTracking()
+        .Select(c => new { c.ComplaintId, c.Address })
+        .ToDictionaryAsync(c => c.ComplaintId, c => c.Address ?? "");
+
+    var addressesJson = JsonSerializer.Serialize(addresses);
 }
 
 @section Styles {
@@ -14,151 +27,165 @@
 }
 
 <div class="gis-map-viewport" id="gisViewport">
-    <!-- 1. Fullscreen Map Canvas -->
-    <div id="map" role="region" aria-label="Geospatial City Map"></div>
+    <div id="map" class="gis-map" role="region" aria-label="City map of civic cases"></div>
 
-    <!-- 2. Floating Frosted-Glass GIS Controls Panel (Top-Left) -->
-    <aside class="gis-floating-panel" id="gisControlPanel" aria-label="GIS Map Filter Controls">
-        <div class="gis-panel-header">
-            <h1 class="gis-panel-title">
-                <i class="fas fa-satellite-dish text-primary" aria-hidden="true"></i>
-                <span>GIS Command Center</span>
-            </h1>
-            <div class="d-flex align-items-center gap-1">
-                <span class="badge bg-primary rounded-pill text-xs px-2" id="incidentCounterBadge">0 Incidents</span>
-                <button type="button" class="gis-toggle-btn" id="togglePanelBtn" aria-label="Toggle Controls Panel" title="Collapse / Expand Panel">
-                    <i class="fas fa-chevron-up" id="togglePanelIcon" aria-hidden="true"></i>
-                </button>
+    <div class="gis-view-switch" role="group" aria-label="View mode">
+        <button type="button" class="gis-view-switch__btn is-active" data-view="map" aria-pressed="true">Map</button>
+        <button type="button" class="gis-view-switch__btn" data-view="list" aria-pressed="false">List view</button>
+    </div>
+
+    <aside class="gis-panel" id="gisControlPanel" aria-label="Map filters">
+        <div class="gis-panel__head">
+            <div>
+                <a class="gis-panel__back" href="/Admin">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    <span>Command centre</span>
+                </a>
+                <h1 class="gis-panel__title">City map</h1>
+                <p class="gis-panel__meta"><span id="incidentCounter">Loading cases&hellip;</span></p>
             </div>
+            <button type="button"
+                    class="gis-panel__collapse"
+                    id="togglePanelBtn"
+                    aria-expanded="true"
+                    aria-controls="gisPanelBody"
+                    aria-label="Collapse filters"
+                    title="Collapse filters">
+                <i class="fas fa-chevron-up" aria-hidden="true"></i>
+            </button>
         </div>
 
-        <div class="gis-panel-body">
-            <!-- Status Filter Segmented Pills -->
-            <div class="mb-3">
-                <span class="gis-label">Incident Status Filter</span>
-                <div class="gis-status-pills" role="radiogroup" aria-label="Status Filters">
-                    <button type="button" class="gis-filter-pill is-active" data-status="" aria-pressed="true">
-                        <span>All</span>
-                    </button>
-                    <button type="button" class="gis-filter-pill gis-filter-pill--pending" data-status="Pending" aria-pressed="false">
-                        <i class="fas fa-clock" aria-hidden="true"></i>
-                        <span>Pending</span>
-                    </button>
-                    <button type="button" class="gis-filter-pill gis-filter-pill--inprogress" data-status="InProgress" aria-pressed="false">
-                        <i class="fas fa-wrench" aria-hidden="true"></i>
-                        <span>In Progress</span>
-                    </button>
-                    <button type="button" class="gis-filter-pill gis-filter-pill--fixed" data-status="Fixed" aria-pressed="false">
-                        <i class="fas fa-circle-check" aria-hidden="true"></i>
-                        <span>Resolved</span>
-                    </button>
+        <div class="gis-panel__body" id="gisPanelBody">
+            <fieldset class="gis-field">
+                <legend class="gis-label">Status</legend>
+                <div class="gis-segmented" role="group" aria-label="Filter by status">
+                    <button type="button" class="gis-segmented__btn is-active" data-status="" aria-pressed="true">All</button>
+                    <button type="button" class="gis-segmented__btn" data-status="Pending" aria-pressed="false">Reported</button>
+                    <button type="button" class="gis-segmented__btn" data-status="InProgress" aria-pressed="false">In progress</button>
+                    <button type="button" class="gis-segmented__btn" data-status="Fixed" aria-pressed="false">Fixed</button>
+                </div>
+            </fieldset>
+
+            <div class="gis-field">
+                <label class="gis-label" for="gisDepartmentFilter">Department</label>
+                <div class="gis-select-wrap">
+                    <select id="gisDepartmentFilter" class="gis-select">
+                        <option value="">All departments</option>
+                        @foreach (var dept in activeDepartments)
+                        {
+                            <option value="@dept.DepartmentId">@dept.Name</option>
+                        }
+                    </select>
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
                 </div>
             </div>
 
-            <!-- Municipal Department Select -->
-            <div class="mb-3">
-                <label class="gis-label mb-1" for="gisDepartmentFilter">Department Jurisdiction</label>
-                <select id="gisDepartmentFilter" class="form-select form-select-sm rounded-3">
-                    <option value="">All Civic Departments</option>
-                    @foreach (var dept in activeDepartments)
-                    {
-                        <option value="@dept.DepartmentId">@dept.Name</option>
-                    }
-                </select>
-            </div>
-
-            <!-- Date Range Filter -->
-            <div class="mb-3">
-                <span class="gis-label">Incident Window</span>
-                <div class="row g-2">
-                    <div class="col-6">
-                        <input type="date" id="gisFromDate" class="form-control form-control-sm rounded-3" aria-label="From Date" title="From Date" />
-                    </div>
-                    <div class="col-6">
-                        <input type="date" id="gisToDate" class="form-control form-control-sm rounded-3" aria-label="To Date" title="To Date" />
-                    </div>
+            <fieldset class="gis-field">
+                <legend class="gis-label">Reported between</legend>
+                <div class="gis-dates">
+                    <label class="gis-date" for="gisFromDate">
+                        <span>From</span>
+                        <input type="date" id="gisFromDate" />
+                    </label>
+                    <label class="gis-date" for="gisToDate">
+                        <span>To</span>
+                        <input type="date" id="gisToDate" />
+                    </label>
                 </div>
-            </div>
+            </fieldset>
 
-            <!-- Map Layer Toggles -->
-            <div class="gis-layer-box">
-                <span class="gis-label mb-1">Visualization Layers</span>
-                <label class="gis-checkbox-row">
+            <fieldset class="gis-field gis-layers">
+                <legend class="gis-label">Layers</legend>
+                <label class="gis-check">
                     <input type="checkbox" id="layerMarkers" checked />
-                    <span>Discrete Point Markers</span>
+                    <span>Points</span>
                 </label>
-                <label class="gis-checkbox-row">
+                <label class="gis-check">
                     <input type="checkbox" id="layerClusters" checked />
-                    <span>Dynamic Density Clusters</span>
+                    <span>Clusters</span>
                 </label>
-                <label class="gis-checkbox-row">
+                <label class="gis-check">
                     <input type="checkbox" id="layerHeatmap" />
-                    <span>Spatial Heatmap Overlay</span>
+                    <span>Heat</span>
                 </label>
+            </fieldset>
+
+            <div class="gis-legend" aria-label="Status legend">
+                <span class="gis-legend__item"><span class="gis-legend__swatch gis-legend__swatch--reported" aria-hidden="true"></span>Reported</span>
+                <span class="gis-legend__item"><span class="gis-legend__swatch gis-legend__swatch--progress" aria-hidden="true"></span>In progress</span>
+                <span class="gis-legend__item"><span class="gis-legend__swatch gis-legend__swatch--fixed" aria-hidden="true"></span>Fixed</span>
             </div>
 
-            <!-- Reset Map Action -->
-            <div class="mt-3 d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill w-100 fw-semibold" id="btnFitBounds">
-                    <i class="fas fa-compress me-1" aria-hidden="true"></i> Fit All Points
-                </button>
-                <button type="button" class="btn btn-light btn-sm rounded-pill px-3" id="btnResetFilters" title="Reset all filters">
-                    Reset
-                </button>
+            <div class="gis-actions">
+                <button type="button" class="btn btn--secondary" id="btnFitBounds">Fit all points</button>
+                <button type="button" class="btn btn--ghost" id="btnResetFilters">Reset</button>
             </div>
         </div>
     </aside>
 
-    <!-- 3. Slide-In Off-Canvas Incident Inspection Drawer (Right) -->
-    <aside class="gis-offcanvas-drawer" id="gisIncidentDrawer" aria-label="Incident Inspection Dossier">
-        <div class="gis-drawer-header">
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-light text-dark border fw-bold text-xs" id="drawerCategory">Pothole</span>
-                <span class="badge rounded-pill text-xs" id="drawerStatusBadge">Pending</span>
+    <section class="gis-list" id="gisListView" aria-label="Case list" hidden>
+        <div class="gis-list__head">
+            <p class="gis-list__meta"><span id="gisListCount">0 cases</span></p>
+            <p class="gis-list__hint">Select a case to open its record.</p>
+        </div>
+        <ol class="gis-list__items" id="gisListItems"></ol>
+    </section>
+
+    <button type="button" class="gis-scrim" id="gisDrawerScrim" aria-label="Close case record" hidden></button>
+
+    <aside class="gis-drawer"
+           id="gisIncidentDrawer"
+           role="dialog"
+           aria-modal="false"
+           aria-labelledby="drawerTitle"
+           aria-hidden="true"
+           tabindex="-1"
+           inert>
+        <div class="gis-drawer__head">
+            <div class="gis-drawer__stamp-row">
+                <span class="gis-drawer__id" id="drawerId">Case #&mdash;</span>
+                <span class="stamp stamp--reported" id="drawerStatus">Reported</span>
             </div>
-            <button type="button" class="gis-drawer-close-btn" id="drawerCloseBtn" aria-label="Close dossier">
+            <button type="button" class="gis-drawer__close" id="drawerCloseBtn" aria-label="Close case record">
                 <i class="fas fa-xmark" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="gis-drawer-body">
-            <!-- Incident Title & ID -->
+        <div class="gis-drawer__body">
             <div>
-                <h2 class="h5 fw-bold text-dark mb-1" id="drawerTitle">Complaint #102</h2>
-                <span class="text-muted small" id="drawerTimestamp">Reported 2 hours ago</span>
+                <h2 class="gis-drawer__title" id="drawerTitle">Case record</h2>
+                <p class="gis-drawer__age" id="drawerAge">Reported recently</p>
             </div>
 
-            <!-- Photo Thumbnail if present -->
-            <div id="drawerPhotoWrapper" style="display: none;">
-                <img src="" id="drawerPhoto" class="gis-drawer-photo" alt="Incident Photo Evidence" />
-            </div>
-
-            <!-- Incident Metadata Details -->
-            <div class="bg-slate-50 border rounded-3 p-3">
-                <div class="mb-2">
-                    <span class="gis-label mb-1">Citizen Reporter</span>
-                    <p class="mb-0 fw-semibold text-dark small" id="drawerCitizen">Ramesh Kumar</p>
-                </div>
-                <div class="mb-2">
-                    <span class="gis-label mb-1">Geographic Coordinates</span>
-                    <p class="mb-0 font-monospace text-muted small" id="drawerCoords">23.25990, 77.41260</p>
+            <dl class="gis-drawer__facts">
+                <div>
+                    <dt>Address</dt>
+                    <dd id="drawerAddress">&mdash;</dd>
                 </div>
                 <div>
-                    <span class="gis-label mb-1">Incident Location</span>
-                    <p class="mb-0 text-dark small" id="drawerAddress">Near Model Town Square</p>
+                    <dt>Reported by</dt>
+                    <dd id="drawerCitizen">&mdash;</dd>
                 </div>
+                <div>
+                    <dt>Coordinates</dt>
+                    <dd class="is-mono" id="drawerCoords">&mdash;</dd>
+                </div>
+            </dl>
+
+            <div class="gis-drawer__photo" id="drawerPhotoWrapper" hidden>
+                <img id="drawerPhoto" alt="" />
             </div>
         </div>
 
-        <div class="gis-drawer-footer d-flex gap-2">
-            <a href="#" id="drawerDetailsLink" class="btn btn-primary w-100 rounded-pill fw-semibold shadow-sm">
-                Open Full Dossier &rarr;
-            </a>
-            <button type="button" id="drawerFocusBtn" class="btn btn-outline-secondary rounded-pill px-3" title="Focus map on this coordinate">
+        <div class="gis-drawer__foot">
+            <a href="#" id="drawerDetailsLink" class="btn btn--primary">Open case</a>
+            <button type="button" class="btn btn--secondary" id="drawerFocusBtn" title="Centre the map on this case" aria-label="Centre the map on this case">
                 <i class="fas fa-crosshairs" aria-hidden="true"></i>
             </button>
         </div>
     </aside>
+
+    <p class="visually-hidden" id="gisLive" aria-live="polite" aria-atomic="true"></p>
 </div>
 
 @section Scripts {
@@ -167,23 +194,89 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            let map = null;
-            let markersLayer = null;
-            let clustersLayer = null;
-            let heatmapLayer = null;
-            let allFeatures = [];
-            let activeSelectedFeature = null;
+            'use strict';
 
-            // 1. Initialize Leaflet Map with smooth performance options
+            var addresses = @Html.Raw(addressesJson);
+            var viewport = document.getElementById('gisViewport');
+            var mapEl = document.getElementById('map');
+            var panel = document.getElementById('gisControlPanel');
+            var panelToggle = document.getElementById('togglePanelBtn');
+            var listView = document.getElementById('gisListView');
+            var listItems = document.getElementById('gisListItems');
+            var listCount = document.getElementById('gisListCount');
+            var counter = document.getElementById('incidentCounter');
+            var drawer = document.getElementById('gisIncidentDrawer');
+            var scrim = document.getElementById('gisDrawerScrim');
+            var closeBtn = document.getElementById('drawerCloseBtn');
+            var live = document.getElementById('gisLive');
+            var statusButtons = Array.prototype.slice.call(document.querySelectorAll('.gis-segmented__btn'));
+            var viewButtons = Array.prototype.slice.call(document.querySelectorAll('.gis-view-switch__btn'));
+
+            var map = null;
+            var markersLayer = null;
+            var clustersLayer = null;
+            var heatmapLayer = null;
+            var allFeatures = [];
+            var featureLookup = {};
+            var activeSelection = null;
+            var viewMode = 'map';
+            var loadError = false;
+
+            function statusInfo(status) {
+                if (status === 'Fixed') {
+                    return { tone: 'fixed', label: 'Fixed' };
+                }
+                if (status === 'InProgress') {
+                    return { tone: 'progress', label: 'In progress' };
+                }
+                return { tone: 'reported', label: 'Reported' };
+            }
+
+            function ageText(iso) {
+                if (!iso) {
+                    return 'recently';
+                }
+                var date = new Date(iso);
+                if (isNaN(date.getTime())) {
+                    return 'recently';
+                }
+                var minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+                if (minutes < 1) {
+                    return 'just now';
+                }
+                if (minutes < 60) {
+                    return minutes + 'm ago';
+                }
+                var hours = Math.floor(minutes / 60);
+                if (hours < 24) {
+                    return hours + 'h ago';
+                }
+                return Math.floor(hours / 24) + 'd ago';
+            }
+
+            function caseLabel(count) {
+                return count + (count === 1 ? ' case' : ' cases');
+            }
+
+            function escapeHtml(value) {
+                var div = document.createElement('div');
+                div.textContent = value == null ? '' : String(value);
+                return div.innerHTML;
+            }
+
+            function token(name) {
+                return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+            }
+
             function initMap() {
-                map = L.map('map', {
-                    zoomControl: false, // Move zoom control to bottom right
+                map = L.map(mapEl, {
+                    zoomControl: false,
                     updateWhenIdle: true,
                     keepBuffer: 4,
-                    preferCanvas: true
-                }).setView([23.2599, 77.4126], 12); // Default to Bhopal coords
+                    preferCanvas: true,
+                    keyboard: true
+                }).setView([23.2599, 77.4126], 12);
 
-                // Reposition zoom controls away from floating panel
                 L.control.zoom({ position: 'bottomright' }).addTo(map);
 
                 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -197,43 +290,109 @@
                     maxClusterRadius: 45,
                     spiderfyOnMaxZoom: true,
                     showCoverageOnHover: false,
-                    zoomToBoundsOnClick: true
+                    zoomToBoundsOnClick: true,
+                    iconCreateFunction: function (cluster) {
+                        return L.divIcon({
+                            className: 'gis-cluster-hit',
+                            html: '<span class="gis-cluster" aria-hidden="true">' + cluster.getChildCount() + '</span>',
+                            iconSize: [36, 36],
+                            iconAnchor: [18, 18]
+                        });
+                    }
                 });
+                clustersLayer.on('animationend', labelClusters);
+                map.on('zoomend', labelClusters);
 
-                // Prevent layout glitching on initial render
                 requestAnimationFrame(function () {
                     map.invalidateSize();
                 });
-
-                loadMapIncidents();
             }
 
-            // 2. Load Incidents from /Map/MapData
+            function labelClusters() {
+                if (!map) {
+                    return;
+                }
+                var clusters = mapEl.querySelectorAll('.gis-cluster-hit, .marker-cluster');
+                Array.prototype.forEach.call(clusters, function (el) {
+                    var text = el.textContent.trim() || 'several';
+                    el.setAttribute('tabindex', '0');
+                    el.setAttribute('role', 'button');
+                    el.setAttribute('aria-label', 'Cluster of ' + text + ' cases. Select to zoom in.');
+                    if (el.getAttribute('data-keyboard') !== '1') {
+                        el.setAttribute('data-keyboard', '1');
+                        el.addEventListener('keydown', function (event) {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                el.click();
+                            }
+                        });
+                    }
+                });
+            }
+
+            function enableMarkerKeyboard(marker, feature) {
+                var props = feature.properties || {};
+                var info = statusInfo(props.status);
+                marker.on('add', function () {
+                    var el = marker.getElement();
+                    if (!el) {
+                        return;
+                    }
+                    el.setAttribute('tabindex', '0');
+                    el.setAttribute('role', 'button');
+                    el.setAttribute('aria-label', 'Case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label + ', reported ' + ageText(props.createdAt));
+                });
+            }
+
             function loadMapIncidents() {
-                const activeStatus = $('.gis-filter-pill.is-active').data('status') || '';
-                const deptId = $('#gisDepartmentFilter').val() || '';
-                const fromDate = $('#gisFromDate').val() || '';
-                const toDate = $('#gisToDate').val() || '';
+                var activeStatus = document.querySelector('.gis-segmented__btn.is-active');
+                var status = activeStatus ? activeStatus.getAttribute('data-status') : '';
+                var departmentId = document.getElementById('gisDepartmentFilter').value;
+                var fromDate = document.getElementById('gisFromDate').value;
+                var toDate = document.getElementById('gisToDate').value;
+                var params = new URLSearchParams();
 
-                const params = new URLSearchParams();
-                if (activeStatus) params.append('status', activeStatus);
-                if (deptId) params.append('departmentId', deptId);
-                if (fromDate) params.append('from', fromDate);
-                if (toDate) params.append('to', toDate);
+                if (status) {
+                    params.append('status', status);
+                }
+                if (departmentId) {
+                    params.append('departmentId', departmentId);
+                }
+                if (fromDate) {
+                    params.append('from', fromDate);
+                }
+                if (toDate) {
+                    params.append('to', toDate);
+                }
 
-                $.get(`/Map/MapData?${params.toString()}`)
-                    .done(function (data) {
-                        if (data && data.features) {
-                            allFeatures = data.features;
-                            renderIncidentMarkers(data.features);
+                fetch('/Map/MapData?' + params.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('Map data request failed');
                         }
+                        return response.json();
                     })
-                    .fail(function () {
-                        console.error('Failed to load geospatial incident data.');
+                    .then(function (data) {
+                        loadError = false;
+                        allFeatures = data && data.features ? data.features : [];
+                        if (activeSelection) {
+                            closeDrawer(false);
+                        }
+                        renderIncidentMarkers(allFeatures);
+                    })
+                    .catch(function () {
+                        loadError = true;
+                        allFeatures = [];
+                        if (activeSelection) {
+                            closeDrawer(false);
+                        }
+                        renderIncidentMarkers([]);
                     });
             }
 
-            // 3. Render Custom Markers and Cluster Groups
             function renderIncidentMarkers(features) {
                 markersLayer.clearLayers();
                 clustersLayer.clearLayers();
@@ -241,221 +400,402 @@
                     map.removeLayer(heatmapLayer);
                 }
 
-                $('#incidentCounterBadge').text(`${features.length} Incidents`);
+                featureLookup = {};
+                counter.textContent = loadError ? 'Could not load cases' : caseLabel(features.length);
 
-                const bounds = [];
-                const heatmapCoords = [];
+                var bounds = [];
+                var heatPoints = [];
 
-                features.forEach(function (feat) {
-                    const coords = feat.geometry.coordinates; // [lng, lat]
-                    const props = feat.properties;
-                    const lat = coords[1];
-                    const lng = coords[0];
+                features.forEach(function (feature) {
+                    if (!feature || !feature.geometry || !feature.geometry.coordinates) {
+                        return;
+                    }
+                    var coordinates = feature.geometry.coordinates;
+                    var lng = coordinates[0];
+                    var lat = coordinates[1];
+                    if (isNaN(lat) || isNaN(lng)) {
+                        return;
+                    }
 
-                    if (isNaN(lat) || isNaN(lng)) return;
-
+                    var props = feature.properties || {};
+                    var info = statusInfo(props.status);
+                    featureLookup[props.id] = feature;
                     bounds.push([lat, lng]);
-                    heatmapCoords.push([lat, lng, 0.8]);
+                    heatPoints.push([lat, lng, 0.8]);
 
-                    const statusClass = props.status === 'Fixed'
-                        ? 'gis-marker-pin--fixed'
-                        : (props.status === 'InProgress' ? 'gis-marker-pin--inprogress' : 'gis-marker-pin--pending');
-
-                    const iconSymbol = props.status === 'Fixed' ? 'fa-check' : (props.status === 'InProgress' ? 'fa-wrench' : 'fa-exclamation');
-
-                    const customIcon = L.divIcon({
-                        className: 'custom-pin-container',
-                        html: `
-                            <div class="gis-marker-pin ${statusClass}" aria-label="${props.type || 'Incident'}">
-                                <i class="fas ${iconSymbol}"></i>
-                            </div>
-                        `,
-                        iconSize: [24, 24],
-                        iconAnchor: [12, 12]
+                    var icon = L.divIcon({
+                        className: 'gis-marker-hit',
+                        html: '<span class="gis-marker gis-marker--' + info.tone + '" aria-hidden="true"></span>',
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 16]
                     });
 
-                    const marker = L.marker([lat, lng], { icon: customIcon });
-
-                    // Tooltip for instant hover preview
-                    marker.bindTooltip(`
-                        <strong>${props.type || 'Grievance'}</strong> · <span style="text-transform: capitalize;">${props.status}</span>
-                        <div style="font-size: 11px; opacity: 0.8;">Reported by ${props.userName || 'Citizen'}</div>
-                    `, {
-                        className: 'gis-custom-tooltip',
-                        direction: 'top',
-                        offset: [0, -12]
+                    var marker = L.marker([lat, lng], {
+                        icon: icon,
+                        keyboard: true,
+                        title: (props.type || 'Civic case') + ' · ' + info.label,
+                        alt: 'Case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label
                     });
 
-                    // Click event slides in the off-canvas inspector drawer
+                    marker.bindTooltip(
+                        '<strong>' + escapeHtml(props.type || 'Civic case') + '</strong> · ' + info.label +
+                        '<br>Reported by ' + escapeHtml(props.userName || 'Anonymous citizen'),
+                        {
+                            className: 'gis-tooltip',
+                            direction: 'top',
+                            offset: [0, -12]
+                        }
+                    );
+
                     marker.on('click', function () {
-                        openIncidentDrawer(feat, [lat, lng]);
+                        openDrawer(feature, [lat, lng], marker.getElement());
                     });
 
+                    enableMarkerKeyboard(marker, feature);
                     markersLayer.addLayer(marker);
                     clustersLayer.addLayer(marker);
                 });
 
-                // Apply Layer Visibility
-                if ($('#layerMarkers').is(':checked') && !$('#layerClusters').is(':checked')) {
-                    markersLayer.addTo(map);
-                }
-                if ($('#layerClusters').is(':checked')) {
-                    clustersLayer.addTo(map);
-                }
-                if ($('#layerHeatmap').is(':checked') && heatmapCoords.length > 0) {
-                    renderHeatmap(heatmapCoords);
-                }
+                renderList(features);
+                syncLayers(heatPoints);
 
                 if (bounds.length > 0) {
                     map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
                 }
+
+                requestAnimationFrame(labelClusters);
             }
 
-            // 4. Render Spatial Heatmap
-            function renderHeatmap(points) {
+            function syncLayers(heatPoints) {
+                if (map.hasLayer(markersLayer)) {
+                    map.removeLayer(markersLayer);
+                }
+                if (map.hasLayer(clustersLayer)) {
+                    map.removeLayer(clustersLayer);
+                }
                 if (heatmapLayer && map.hasLayer(heatmapLayer)) {
                     map.removeLayer(heatmapLayer);
                 }
-                heatmapLayer = L.heatLayer(points, {
-                    radius: 28,
-                    blur: 16,
-                    maxZoom: 16
-                });
-                heatmapLayer.addTo(map);
-            }
 
-            // 5. Slide-In Off-Canvas Inspection Drawer
-            function openIncidentDrawer(feat, latlng) {
-                activeSelectedFeature = { feat: feat, latlng: latlng };
-                const props = feat.properties;
-                const drawer = document.getElementById('gisIncidentDrawer');
+                var showMarkers = document.getElementById('layerMarkers').checked;
+                var showClusters = document.getElementById('layerClusters').checked;
+                var showHeat = document.getElementById('layerHeatmap').checked;
 
-                $('#drawerCategory').text(props.type || 'Civic Grievance');
-                $('#drawerTitle').text(`Complaint #${props.id}`);
-                $('#drawerTimestamp').text(`Logged: ${props.createdAt ? new Date(props.createdAt).toLocaleString() : 'Recent'}`);
-                $('#drawerCitizen').text(props.userName || 'Anonymous Citizen');
-                $('#drawerCoords').text(`${latlng[0].toFixed(5)}, ${latlng[1].toFixed(5)}`);
-                $('#drawerAddress').text(props.address || 'Address registered on coordinate map');
-
-                // Status Badge Color
-                const badge = $('#drawerStatusBadge');
-                badge.removeClass('bg-danger bg-warning bg-success text-dark text-white');
-                if (props.status === 'Fixed') {
-                    badge.addClass('bg-success text-white').text('Resolved');
-                } else if (props.status === 'InProgress') {
-                    badge.addClass('bg-warning text-dark').text('In Progress');
-                } else {
-                    badge.addClass('bg-danger text-white').text('Pending Triage');
-                }
-
-                // Photo Evidence
-                if (props.photoUrl) {
-                    $('#drawerPhoto').attr('src', props.photoUrl);
-                    $('#drawerPhotoWrapper').show();
-                } else {
-                    $('#drawerPhotoWrapper').hide();
-                }
-
-                // Dossier Link
-                $('#drawerDetailsLink').attr('href', `/Admin/Details/${props.id}`);
-
-                // Slide in drawer using hardware-accelerated transform
-                drawer.classList.add('is-active');
-
-                // Smooth pan to point
-                map.panTo(latlng, { animate: true, duration: 0.35 });
-            }
-
-            function closeIncidentDrawer() {
-                const drawer = document.getElementById('gisIncidentDrawer');
-                drawer.classList.remove('is-active');
-                activeSelectedFeature = null;
-            }
-
-            // 6. UI Interactions & Event Wireup
-            $('#drawerCloseBtn').on('click', closeIncidentDrawer);
-
-            $('#drawerFocusBtn').on('click', function () {
-                if (activeSelectedFeature) {
-                    map.setView(activeSelectedFeature.latlng, 17, { animate: true });
-                }
-            });
-
-            // Toggle Floating Panel Collapse
-            $('#togglePanelBtn').on('click', function () {
-                const panel = $('#gisControlPanel');
-                const icon = $('#togglePanelIcon');
-                panel.toggleClass('is-collapsed');
-                if (panel.hasClass('is-collapsed')) {
-                    icon.removeClass('fa-chevron-up').addClass('fa-chevron-down');
-                } else {
-                    icon.removeClass('fa-chevron-down').addClass('fa-chevron-up');
-                }
-            });
-
-            // Status Filter Pills
-            $('.gis-filter-pill').on('click', function () {
-                $('.gis-filter-pill').removeClass('is-active').attr('aria-pressed', 'false');
-                $(this).addClass('is-active').attr('aria-pressed', 'true');
-                loadMapIncidents();
-            });
-
-            // Department & Date Filters
-            $('#gisDepartmentFilter, #gisFromDate, #gisToDate').on('change', function () {
-                loadMapIncidents();
-            });
-
-            // Layer Checkboxes
-            $('#layerMarkers').on('change', function () {
-                if ($(this).is(':checked')) {
-                    markersLayer.addTo(map);
-                } else {
-                    map.removeLayer(markersLayer);
-                }
-            });
-
-            $('#layerClusters').on('change', function () {
-                if ($(this).is(':checked')) {
+                // Clusters already contain the points, so avoid drawing both layers twice.
+                if (showClusters) {
                     clustersLayer.addTo(map);
-                } else {
-                    map.removeLayer(clustersLayer);
+                } else if (showMarkers) {
+                    markersLayer.addTo(map);
                 }
-            });
 
-            $('#layerHeatmap').on('change', function () {
-                if ($(this).is(':checked')) {
-                    const points = allFeatures.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0], 0.8]);
-                    renderHeatmap(points);
-                } else {
-                    if (heatmapLayer && map.hasLayer(heatmapLayer)) {
-                        map.removeLayer(heatmapLayer);
+                if (showHeat) {
+                    var points = heatPoints || allFeatures.map(function (feature) {
+                        return [
+                            feature.geometry.coordinates[1],
+                            feature.geometry.coordinates[0],
+                            0.8
+                        ];
+                    });
+                    if (points.length > 0) {
+                        if (!heatmapLayer) {
+                            heatmapLayer = L.heatLayer(points, {
+                                radius: 28,
+                                blur: 16,
+                                maxZoom: 16,
+                                gradient: {
+                                    0.2: token('--rule-strong'),
+                                    0.55: token('--vermilion-muted'),
+                                    1: token('--vermilion')
+                                }
+                            });
+                        } else {
+                            heatmapLayer.setLatLngs(points);
+                        }
+                        heatmapLayer.addTo(map);
                     }
                 }
+
+                requestAnimationFrame(labelClusters);
+            }
+
+            function renderList(features) {
+                listItems.innerHTML = '';
+                listCount.textContent = caseLabel(features.length);
+
+                if (features.length === 0) {
+                    var empty = document.createElement('li');
+                    empty.className = 'gis-list__empty';
+                    empty.innerHTML = loadError
+                        ? '<p class="gis-list__empty-title">Could not load cases.</p>' +
+                          '<p class="gis-list__empty-text">Check the connection and try loading the map again.</p>' +
+                          '<button type="button" class="btn btn--ghost" data-list-reset>Reload cases</button>'
+                        : '<p class="gis-list__empty-title">No cases match these filters.</p>' +
+                          '<p class="gis-list__empty-text">Clear a filter or reset the view to see every case.</p>' +
+                          '<button type="button" class="btn btn--ghost" data-list-reset>Reset filters</button>';
+                    listItems.appendChild(empty);
+                    var resetButton = empty.querySelector('[data-list-reset]');
+                    if (resetButton) {
+                        resetButton.addEventListener('click', resetFilters);
+                    }
+                    return;
+                }
+
+                features.forEach(function (feature) {
+                    var props = feature.properties || {};
+                    var info = statusInfo(props.status);
+                    var address = addresses[props.id] || 'Address not recorded';
+                    var item = document.createElement('li');
+                    var button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'gis-list__item';
+                    button.setAttribute('aria-label', 'Open case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label);
+                    button.innerHTML =
+                        '<span class="gis-list__item-head">' +
+                            '<span class="stamp stamp--' + info.tone + '">' + info.label + '</span>' +
+                            '<span class="gis-list__item-age">' + escapeHtml(ageText(props.createdAt)) + '</span>' +
+                        '</span>' +
+                        '<span class="gis-list__item-id">Case #' + escapeHtml(props.id) + '</span>' +
+                        '<span class="gis-list__item-title">' + escapeHtml(props.type || 'Civic case') + '</span>' +
+                        '<span class="gis-list__item-address">' + escapeHtml(address) + '</span>';
+
+                    button.addEventListener('click', function () {
+                        var selected = featureLookup[props.id] || feature;
+                        var coords = selected.geometry.coordinates;
+                        openDrawer(selected, [coords[1], coords[0]], button);
+                    });
+
+                    item.appendChild(button);
+                    listItems.appendChild(item);
+                });
+            }
+
+            function openDrawer(feature, latlng, opener) {
+                if (!feature) {
+                    return;
+                }
+                var props = feature.properties || {};
+                var info = statusInfo(props.status);
+                activeSelection = { feature: feature, latlng: latlng, opener: opener || null };
+
+                document.getElementById('drawerId').textContent = 'Case #' + (props.id != null ? props.id : '—');
+                var stamp = document.getElementById('drawerStatus');
+                stamp.className = 'stamp stamp--' + info.tone;
+                stamp.textContent = info.label;
+                document.getElementById('drawerTitle').textContent = props.type || 'Civic case';
+                document.getElementById('drawerAge').textContent = 'Reported ' + ageText(props.createdAt);
+                document.getElementById('drawerAddress').textContent = addresses[props.id] || 'Address not recorded';
+                document.getElementById('drawerCitizen').textContent = props.userName || 'Anonymous citizen';
+                document.getElementById('drawerCoords').textContent = latlng[0].toFixed(5) + ', ' + latlng[1].toFixed(5);
+
+                var photoWrap = document.getElementById('drawerPhotoWrapper');
+                var photo = document.getElementById('drawerPhoto');
+                if (props.photoUrl) {
+                    photo.src = props.photoUrl;
+                    photo.alt = 'Photo evidence for case #' + props.id;
+                    photoWrap.hidden = false;
+                } else {
+                    photo.removeAttribute('src');
+                    photo.alt = '';
+                    photoWrap.hidden = true;
+                }
+
+                document.getElementById('drawerDetailsLink').href = '/Admin/Details/' + encodeURIComponent(props.id);
+
+                drawer.inert = false;
+                drawer.removeAttribute('inert');
+                drawer.setAttribute('aria-hidden', 'false');
+                drawer.classList.add('is-active');
+                scrim.hidden = false;
+                closeBtn.focus({ preventScroll: true });
+
+                live.textContent = 'Selected case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label + ', reported ' + ageText(props.createdAt) + '.';
+
+                if (viewMode === 'map') {
+                    map.panTo(latlng, { animate: true, duration: 0.35 });
+                }
+            }
+
+            function closeDrawer(returnFocus) {
+                var opener = activeSelection ? activeSelection.opener : null;
+                activeSelection = null;
+                drawer.classList.remove('is-active');
+                drawer.setAttribute('aria-hidden', 'true');
+                drawer.inert = true;
+                scrim.hidden = true;
+
+                if (!returnFocus) {
+                    return;
+                }
+
+                var canFocusOpener = opener && opener.isConnected && !opener.hidden && opener.offsetParent !== null;
+                if (canFocusOpener) {
+                    opener.focus({ preventScroll: true });
+                    return;
+                }
+                var activeViewButton = viewButtons.filter(function (button) {
+                    return button.getAttribute('data-view') === viewMode;
+                })[0];
+                if (activeViewButton) {
+                    activeViewButton.focus({ preventScroll: true });
+                }
+            }
+
+            function setView(mode) {
+                viewMode = mode === 'list' ? 'list' : 'map';
+                viewport.classList.toggle('is-list', viewMode === 'list');
+                mapEl.hidden = viewMode === 'list';
+                listView.hidden = viewMode !== 'list';
+
+                viewButtons.forEach(function (button) {
+                    var active = button.getAttribute('data-view') === viewMode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+
+                if (viewMode === 'map') {
+                    requestAnimationFrame(function () {
+                        map.invalidateSize();
+                        labelClusters();
+                    });
+                }
+            }
+
+            function resetFilters() {
+                statusButtons.forEach(function (button) {
+                    var isAll = button.getAttribute('data-status') === '';
+                    button.classList.toggle('is-active', isAll);
+                    button.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+                });
+                document.getElementById('gisDepartmentFilter').value = '';
+                document.getElementById('gisFromDate').value = '';
+                document.getElementById('gisToDate').value = '';
+                document.getElementById('layerMarkers').checked = true;
+                document.getElementById('layerClusters').checked = true;
+                document.getElementById('layerHeatmap').checked = false;
+                loadMapIncidents();
+            }
+
+            // View switch
+            viewButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    setView(button.getAttribute('data-view'));
+                });
             });
 
-            // Fit All Points
-            $('#btnFitBounds').on('click', function () {
-                if (allFeatures.length > 0) {
-                    const bounds = allFeatures.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
-                    map.fitBounds(bounds, { padding: [60, 60] });
+            // Panel collapse
+            panelToggle.addEventListener('click', function () {
+                var collapsed = panel.classList.toggle('is-collapsed');
+                panelToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+                panelToggle.setAttribute('aria-label', collapsed ? 'Expand filters' : 'Collapse filters');
+                panelToggle.title = collapsed ? 'Expand filters' : 'Collapse filters';
+            });
+
+            // Filters
+            statusButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    statusButtons.forEach(function (item) {
+                        item.classList.remove('is-active');
+                        item.setAttribute('aria-pressed', 'false');
+                    });
+                    button.classList.add('is-active');
+                    button.setAttribute('aria-pressed', 'true');
+                    loadMapIncidents();
+                });
+            });
+
+            ['gisDepartmentFilter', 'gisFromDate', 'gisToDate'].forEach(function (id) {
+                document.getElementById(id).addEventListener('change', loadMapIncidents);
+            });
+
+            ['layerMarkers', 'layerClusters', 'layerHeatmap'].forEach(function (id) {
+                document.getElementById(id).addEventListener('change', function () {
+                    syncLayers();
+                });
+            });
+
+            document.getElementById('btnFitBounds').addEventListener('click', function () {
+                if (!allFeatures.length) {
+                    return;
+                }
+                var bounds = allFeatures.map(function (feature) {
+                    return [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
+                });
+                map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+            });
+
+            document.getElementById('btnResetFilters').addEventListener('click', resetFilters);
+
+            // Drawer and sheet
+            closeBtn.addEventListener('click', function () {
+                closeDrawer(true);
+            });
+            scrim.addEventListener('click', function () {
+                closeDrawer(true);
+            });
+            document.getElementById('drawerFocusBtn').addEventListener('click', function () {
+                if (!activeSelection) {
+                    return;
+                }
+                var target = activeSelection.latlng;
+                if (viewMode !== 'map') {
+                    setView('map');
+                    requestAnimationFrame(function () {
+                        map.invalidateSize();
+                        map.setView(target, 17, { animate: true });
+                    });
+                } else {
+                    map.setView(target, 17, { animate: true });
                 }
             });
 
-            // Reset Filters
-            $('#btnResetFilters').on('click', function () {
-                $('.gis-filter-pill').removeClass('is-active').attr('aria-pressed', 'false');
-                $('.gis-filter-pill[data-status=""]').addClass('is-active').attr('aria-pressed', 'true');
-                $('#gisDepartmentFilter').val('');
-                $('#gisFromDate').val('');
-                $('#gisToDate').val('');
-                $('#layerMarkers').prop('checked', true);
-                $('#layerClusters').prop('checked', true);
-                $('#layerHeatmap').prop('checked', false);
-                loadMapIncidents();
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && drawer.classList.contains('is-active')) {
+                    event.preventDefault();
+                    closeDrawer(true);
+                }
             });
 
-            // Initialize
+            // Arrow keys move through list rows.
+            listItems.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+                    return;
+                }
+                var items = Array.prototype.slice.call(listItems.querySelectorAll('.gis-list__item'));
+                var index = items.indexOf(document.activeElement);
+                if (index < 0) {
+                    return;
+                }
+                event.preventDefault();
+                var step = event.key === 'ArrowDown' ? 1 : -1;
+                var next = items[(index + step + items.length) % items.length];
+                if (next) {
+                    next.focus();
+                }
+            });
+
+            // Arrow keys move through visible markers.
+            mapEl.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+                    return;
+                }
+                if (!event.target.classList.contains('gis-marker-hit')) {
+                    return;
+                }
+                var markers = Array.prototype.slice.call(mapEl.querySelectorAll('.gis-marker-hit'));
+                var index = markers.indexOf(event.target);
+                if (index < 0) {
+                    return;
+                }
+                event.preventDefault();
+                var forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+                var next = markers[(index + (forward ? 1 : -1) + markers.length) % markers.length];
+                if (next) {
+                    next.focus();
+                }
+            });
+
             initMap();
+            loadMapIncidents();
         });
     </script>
 }

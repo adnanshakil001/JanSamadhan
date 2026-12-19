@@ -1,0 +1,86 @@
+@model IEnumerable<dynamic>
+@using System.Globalization
+@{
+    var rows = Model?.ToList() ?? new List<dynamic>();
+    var showEmail = ViewData["ShowEmail"] as bool? ?? false;
+    var caption = ViewData["Caption"] as string ?? "Scoreboard";
+    var emptyTitle = ViewData["EmptyTitle"] as string ?? "No ranked crews yet.";
+    var emptyText = ViewData["EmptyText"] as string ?? "Points are awarded when a case is fixed with proof.";
+    var emptyHref = ViewData["EmptyHref"] as string ?? "/Complaint";
+    var emptyLabel = ViewData["EmptyLabel"] as string ?? "View open cases";
+    var note = ViewData["Note"] as string ?? "Points are awarded when a case is fixed with proof.";
+    var rank = 1;
+}
+
+<div class="record-board-wrap">
+    <table class="record-board">
+        <caption>@caption</caption>
+        <thead>
+            <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Name</th>
+                <th scope="col" class="record-board__col-dept">Department</th>
+                <th scope="col" class="record-board__col-fixed record-board__num">Fixed</th>
+                <th scope="col" class="record-board__num">Points</th>
+                <th scope="col">Badge</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (rows.Count == 0)
+            {
+                <tr>
+                    <td colspan="6" class="record-board__empty">
+                        <div class="record-empty">
+                            <p class="record-empty__kicker">The record</p>
+                            <p class="record-empty__title">@emptyTitle</p>
+                            <p class="record-empty__text">@emptyText</p>
+                            <div class="record-empty__action">
+                                <a class="btn btn--secondary" href="@emptyHref">@emptyLabel</a>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            }
+            else
+            {
+                foreach (var row in rows)
+                {
+                    string name = row.Name as string ?? "Unnamed";
+                    string email = row.Email as string ?? "";
+                    string department = row.DepartmentName as string ?? "—";
+                    int fixedCount = Convert.ToInt32(row.Fixed);
+                    int points = Convert.ToInt32(row.Points);
+                    string badge = row.BadgeLevel as string ?? "";
+                    bool leading = rank <= 3;
+
+                    <tr class="@(leading ? "is-leading" : "")">
+                        <th scope="row" class="record-board__rank">#@rank.ToString(CultureInfo.InvariantCulture)</th>
+                        <td>
+                            <span class="record-board__name">@name</span>
+                            @if (showEmail && !string.IsNullOrWhiteSpace(email))
+                            {
+                                <span class="record-board__sub">@email</span>
+                            }
+                            <span class="record-board__mobile-meta">@department · @fixedCount fixed</span>
+                        </td>
+                        <td class="record-board__dept record-board__col-dept">@department</td>
+                        <td class="record-board__num record-board__col-fixed">@fixedCount.ToString("N0", CultureInfo.InvariantCulture)</td>
+                        <td class="record-board__num record-board__points">@points.ToString("N0", CultureInfo.InvariantCulture)</td>
+                        <td class="record-board__badge">
+                            @if (!string.IsNullOrWhiteSpace(badge))
+                            {
+                                <span class="stamp stamp--neutral">@badge</span>
+                            }
+                            else
+                            {
+                                <span class="record-board__muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                    rank++;
+                }
+            }
+        </tbody>
+    </table>
+</div>
+<p class="record-board__note">@note</p>

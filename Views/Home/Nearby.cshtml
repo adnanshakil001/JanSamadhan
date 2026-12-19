@@ -1,268 +1,415 @@
+@using System.Globalization
 @{
-    ViewData["Title"] = "Nearby Civic Issues — JanSamadhan";
+    ViewData["Title"] = "Nearby cases - JanSamadhan";
+    var todayLabel = DateTime.Now.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 }
-
-<!-- Page Header -->
-<div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4">
-    <div>
-        <h1 class="h3 fw-bolder text-dark mb-1">Nearby Civic Anomalies</h1>
-        <p class="text-muted small mb-0">Real-time proximity scan of grievances reported within 1km of your location.</p>
-    </div>
-    <div>
-        <a href="/Complaint/Create" class="dashboard-action-btn">
-            <i class="fas fa-plus" aria-hidden="true"></i>
-            <span>Report Problem Here</span>
-        </a>
-    </div>
-</div>
-
-<!-- 2-Column Map & Stream Layout -->
-<div class="nearby-grid">
-    <!-- Left: Map Canvas & Category Filter Pills -->
-    <div class="nearby-map-card">
-        <!-- Interactive Category Filter Bar -->
-        <div class="nearby-filter-bar" role="tablist" aria-label="Filter Map by Category">
-            <button type="button" class="nearby-filter-pill active" data-category="all" role="tab" aria-selected="true">All Issues</button>
-            <button type="button" class="nearby-filter-pill" data-category="Pothole" role="tab" aria-selected="false">Potholes</button>
-            <button type="button" class="nearby-filter-pill" data-category="Streetlight" role="tab" aria-selected="false">Streetlights</button>
-            <button type="button" class="nearby-filter-pill" data-category="Water Disposal" role="tab" aria-selected="false">Water Leaks</button>
-            <button type="button" class="nearby-filter-pill" data-category="Traffic Signal" role="tab" aria-selected="false">Traffic Signals</button>
-            <button type="button" class="nearby-filter-pill" data-category="Sewer Lids" role="tab" aria-selected="false">Sewer Lids</button>
-        </div>
-
-        <div id="map" class="nearby-map-canvas" role="region" aria-label="Nearby Complaints Map"></div>
-    </div>
-
-    <!-- Right: Proximity Stream Feed -->
-    <div class="nearby-stream-card">
-        <div class="nearby-stream-header">
-            <div>
-                <h2 class="h6 fw-bold mb-0 text-dark">
-                    <i class="fas fa-radar text-primary me-2" aria-hidden="true"></i>Nearby Live Stream
-                </h2>
-                <small class="text-muted" id="nearbyCountLabel">Scanning area...</small>
-            </div>
-            <span class="badge bg-light text-muted border small">1km Radius</span>
-        </div>
-
-        <div class="nearby-stream-list" id="nearbyList" aria-live="polite">
-            <div class="text-center py-5 text-muted">
-                <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
-                <p class="small mb-0">Detecting nearby issues via GPS...</p>
-            </div>
-        </div>
-    </div>
-</div>
 
 @section Styles {
     <link rel="stylesheet" href="~/css/badges-map.css" asp-append-version="true" />
 }
 
-@section Scripts {
-<script>
-    let map;
-    let userLocation = null;
-    let allComplaints = [];
-    let currentCategoryFilter = 'all';
-    let mapMarkers = [];
+<div class="nearby-page">
+    <header class="page-header">
+        <div class="page-header__main">
+            <p class="page-header__meta">The record · @todayLabel</p>
+            <h1 class="page-header__title">Nearby cases</h1>
+            <p class="page-header__sub">Cases reported within one kilometre of your location.</p>
+        </div>
+        <div class="page-header__actions">
+            <a class="btn btn--primary" href="/Complaint/Create">
+                <i class="fas fa-plus" aria-hidden="true"></i>
+                <span>Report a case</span>
+            </a>
+        </div>
+    </header>
 
-    document.addEventListener('DOMContentLoaded', function () {
-        initializeMap();
-        getCurrentLocation();
-        setupFilterPills();
-    });
-
-    function initializeMap() {
-        // Default Center: Bhopal
-        map = L.map('map', {
-            zoomControl: true,
-            scrollWheelZoom: true
-        }).setView([23.2599, 77.4126], 14);
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
-        }).addTo(map);
-    }
-
-    function getCurrentLocation() {
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                function (position) {
-                    userLocation = {
-                        lat: position.coords.latitude,
-                        lng: position.coords.longitude
-                    };
-
-                    map.setView([userLocation.lat, userLocation.lng], 15);
-
-                    // User Location Marker
-                    const userIcon = L.divIcon({
-                        className: 'user-radar-marker',
-                        html: `<div style="background-color: var(--vermilion); width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--paper-raised); box-shadow: var(--shadow-md);"></div>`,
-                        iconSize: [20, 20],
-                        iconAnchor: [10, 10]
-                    });
-
-                    L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
-                        .addTo(map)
-                        .bindPopup('<b>Your Current Location</b>')
-                        .openPopup();
-
-                    // Proximity radius ring
-                    L.circle([userLocation.lat, userLocation.lng], {
-                        radius: 1000,
-                        color: 'var(--vermilion)',
-                        fillColor: 'var(--vermilion)',
-                        fillOpacity: 0.08,
-                        weight: 1.5,
-                        dashArray: '4, 4'
-                    }).addTo(map);
-
-                    fetchNearbyComplaints();
-                },
-                function () {
-                    fetchNearbyComplaints();
-                },
-                { enableHighAccuracy: true, timeout: 8000 }
-            );
-        } else {
-            fetchNearbyComplaints();
-        }
-    }
-
-    function fetchNearbyComplaints() {
-        const queryLat = userLocation ? userLocation.lat : 23.2599;
-        const queryLng = userLocation ? userLocation.lng : 77.4126;
-
-        $.get('/Map/Nearby', {
-            lat: queryLat,
-            lng: queryLng,
-            radiusMeters: 1000
-        }).done(function (complaints) {
-            allComplaints = complaints || [];
-            applyFilters();
-        }).fail(function () {
-            $('#nearbyList').html('<p class="text-muted small text-center py-4">No nearby issues found within this radius.</p>');
-            $('#nearbyCountLabel').textContent = '0 issues detected';
-        });
-    }
-
-    function setupFilterPills() {
-        const pills = document.querySelectorAll('.nearby-filter-pill');
-        pills.forEach(pill => {
-            pill.addEventListener('click', function () {
-                pills.forEach(p => {
-                    p.classList.remove('active');
-                    p.setAttribute('aria-selected', 'false');
-                });
-                this.classList.add('active');
-                this.setAttribute('aria-selected', 'true');
-                currentCategoryFilter = this.getAttribute('data-category');
-                applyFilters();
-            });
-        });
-    }
-
-    function applyFilters() {
-        const filtered = allComplaints.filter(c => {
-            if (currentCategoryFilter === 'all') return true;
-            const type = c.ProblemType || c.problemType || '';
-            return type.toLowerCase().includes(currentCategoryFilter.toLowerCase());
-        });
-
-        renderNearbyList(filtered);
-        renderMapMarkers(filtered);
-    }
-
-    function renderNearbyList(complaints) {
-        const list = $('#nearbyList');
-        const countLabel = document.getElementById('nearbyCountLabel');
-
-        if (countLabel) {
-            countLabel.textContent = `${complaints.length} issue${complaints.length !== 1 ? 's' : ''} in area`;
-        }
-
-        if (complaints.length === 0) {
-            list.html(`
-                <div class="text-center py-5 text-muted">
-                    <i class="fas fa-circle-check fa-2x text-success mb-2" aria-hidden="true"></i>
-                    <p class="small mb-0">No active complaints found in this category.</p>
+    <div class="nearby-grid">
+        <section class="nearby-map-card" aria-labelledby="nearbyMapTitle">
+            <div class="nearby-map-card__head">
+                <div>
+                    <h2 class="nearby-map-card__title" id="nearbyMapTitle">Area map</h2>
+                    <p class="nearby-map-card__meta" id="nearbyCountLabel" aria-live="polite">Scanning area&hellip;</p>
                 </div>
-            `);
-            return;
-        }
+                <div class="nearby-view-switch" role="group" aria-label="View mode">
+                    <button type="button" class="nearby-view-switch__btn is-active" data-view="map" aria-pressed="true">Map</button>
+                    <button type="button" class="nearby-view-switch__btn" data-view="list" aria-pressed="false">List view</button>
+                </div>
+            </div>
 
-        let html = '';
-        complaints.forEach(c => {
-            const type = c.ProblemType || c.problemType || 'Civic Issue';
-            const status = c.Status || c.status || 'Pending';
-            const address = c.Address || c.address || 'Nearby Location';
-            const id = c.ComplaintId || c.complaintId || c.id;
-            const distance = Math.round(c.Distance || c.distance || 0);
+            <div class="nearby-filter-bar" role="group" aria-label="Filter by category">
+                <button type="button" class="nearby-filter is-active" data-category="all" aria-pressed="true">All cases</button>
+                <button type="button" class="nearby-filter" data-category="Pothole" aria-pressed="false">Potholes</button>
+                <button type="button" class="nearby-filter" data-category="Streetlight" aria-pressed="false">Streetlights</button>
+                <button type="button" class="nearby-filter" data-category="Water Disposal" aria-pressed="false">Water leaks</button>
+                <button type="button" class="nearby-filter" data-category="Traffic Signal" aria-pressed="false">Traffic signals</button>
+                <button type="button" class="nearby-filter" data-category="Sewer Lids" aria-pressed="false">Sewer lids</button>
+            </div>
 
-            const statusClass = status === 'Fixed' ? 'status-pill--fixed' : 
-                               (status === 'InProgress' ? 'status-pill--inprogress' : 'status-pill--pending');
+            <div class="nearby-map-wrap">
+                <div id="map" class="nearby-map-canvas" role="region" aria-label="Map of nearby cases"></div>
 
-            html += `
-                <a href="/Complaint/Details/${id}" class="nearby-item-card">
-                    <div class="nearby-item-card__head">
-                        <span class="status-pill ${statusClass}">${status}</span>
-                        <span class="nearby-distance-chip">${distance > 0 ? distance + 'm away' : 'Near you'}</span>
-                    </div>
-                    <strong class="text-dark d-block mb-1">${escapeHtml(type)}</strong>
-                    <div class="text-muted small text-truncate">
-                        <i class="fas fa-map-pin text-primary me-1" aria-hidden="true"></i>${escapeHtml(address)}
-                    </div>
-                </a>
-            `;
-        });
+                <div class="nearby-list-view" id="nearbyListView" hidden>
+                    <ol class="nearby-list-view__items" id="nearbyListItems"></ol>
+                </div>
 
-        list.html(html);
-    }
+                <p class="nearby-map-note" id="nearbyLocationNote" hidden>Location is off. Showing the city centre.</p>
+            </div>
+        </section>
 
-    function renderMapMarkers(complaints) {
-        // Clear previous markers
-        mapMarkers.forEach(m => map.removeLayer(m));
-        mapMarkers = [];
+        <aside class="nearby-stream" aria-labelledby="nearbyStreamTitle">
+            <div class="nearby-stream__head">
+                <div>
+                    <h2 class="nearby-stream__title" id="nearbyStreamTitle">Nearby stream</h2>
+                    <p class="nearby-stream__meta">Nearest first, within 1 km.</p>
+                </div>
+                <span class="nearby-stream__count" id="nearbyStreamCount">0 cases</span>
+            </div>
 
-        complaints.forEach(c => {
-            const lat = c.Latitude || c.latitude;
-            const lng = c.Longitude || c.longitude;
-            const type = c.ProblemType || c.problemType || 'Civic Issue';
-            const status = c.Status || c.status || 'Pending';
-            const id = c.ComplaintId || c.complaintId || c.id;
-            const address = c.Address || c.address || '';
+            <div class="nearby-stream__list" id="nearbyList" aria-live="polite">
+                <div class="nearby-empty">
+                    <p class="nearby-empty__kicker">Area scan</p>
+                    <p class="nearby-empty__title">Scanning area&hellip;</p>
+                    <p class="nearby-empty__text">Detecting cases within one kilometre.</p>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
 
-            if (lat && lng) {
-                const color = status === 'Fixed' ? 'var(--fixed)' : (status === 'InProgress' ? 'var(--progress)' : 'var(--reported)');
-                const markerIcon = L.divIcon({
-                    className: 'nearby-map-marker',
-                    html: `<div style="background-color: ${color}; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--paper-raised); box-shadow: var(--shadow-sm);"></div>`,
-                    iconSize: [18, 18],
-                    iconAnchor: [9, 9]
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            var map = null;
+            var userLocation = null;
+            var allComplaints = [];
+            var currentCategoryFilter = 'all';
+            var mapMarkers = [];
+            var loadFailed = false;
+            var viewMode = 'map';
+
+            var mapEl = document.getElementById('map');
+            var listView = document.getElementById('nearbyListView');
+            var listItems = document.getElementById('nearbyListItems');
+            var streamList = document.getElementById('nearbyList');
+            var countLabel = document.getElementById('nearbyCountLabel');
+            var streamCount = document.getElementById('nearbyStreamCount');
+            var locationNote = document.getElementById('nearbyLocationNote');
+            var filterButtons = Array.prototype.slice.call(document.querySelectorAll('.nearby-filter'));
+            var viewButtons = Array.prototype.slice.call(document.querySelectorAll('.nearby-view-switch__btn'));
+
+            function token(name) {
+                return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+            }
+
+            function escapeHtml(value) {
+                var div = document.createElement('div');
+                div.textContent = value == null ? '' : String(value);
+                return div.innerHTML;
+            }
+
+            function statusInfo(status) {
+                if (status === 'Fixed') {
+                    return { tone: 'fixed', label: 'Fixed' };
+                }
+                if (status === 'InProgress') {
+                    return { tone: 'progress', label: 'In progress' };
+                }
+                return { tone: 'reported', label: 'Reported' };
+            }
+
+            function caseCount(count) {
+                return count + (count === 1 ? ' case' : ' cases');
+            }
+
+            function distanceText(value) {
+                var distance = Math.round(Number(value) || 0);
+                if (distance <= 0) {
+                    return 'Near you';
+                }
+                if (distance >= 1000) {
+                    return (distance / 1000).toFixed(1) + ' km';
+                }
+                return distance + ' m';
+            }
+
+            function emptyStateHtml() {
+                if (loadFailed) {
+                    return '' +
+                        '<div class="nearby-empty">' +
+                            '<p class="nearby-empty__kicker">Area scan</p>' +
+                            '<p class="nearby-empty__title">Could not load nearby cases.</p>' +
+                            '<p class="nearby-empty__text">Check the connection and try again, or report a case in your area.</p>' +
+                            '<a class="btn btn--secondary" href="/Complaint/Create">Report a case</a>' +
+                        '</div>';
+                }
+                return '' +
+                    '<div class="nearby-empty">' +
+                        '<p class="nearby-empty__kicker">Nothing in range</p>' +
+                        '<p class="nearby-empty__title">No cases within 1 km.</p>' +
+                        '<p class="nearby-empty__text">Try another category, or report a case in your area.</p>' +
+                        '<a class="btn btn--secondary" href="/Complaint/Create">Report a case</a>' +
+                    '</div>';
+            }
+
+            function initializeMap() {
+                map = L.map('map', {
+                    zoomControl: false,
+                    scrollWheelZoom: true,
+                    keyboard: true,
+                    preferCanvas: true
+                }).setView([23.2599, 77.4126], 14);
+
+                L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                }).addTo(map);
+            }
+
+            function showLocationFallback() {
+                locationNote.hidden = false;
+                fetchNearbyComplaints();
+            }
+
+            function getCurrentLocation() {
+                if (!navigator.geolocation) {
+                    showLocationFallback();
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    function (position) {
+                        userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        locationNote.hidden = true;
+                        map.setView([userLocation.lat, userLocation.lng], 15);
+
+                        var userIcon = L.divIcon({
+                            className: 'nearby-user-marker-hit',
+                            html: '<span class="nearby-user-marker" aria-hidden="true"></span>',
+                            iconSize: [24, 24],
+                            iconAnchor: [12, 12]
+                        });
+                        L.marker([userLocation.lat, userLocation.lng], {
+                            icon: userIcon,
+                            interactive: false,
+                            keyboard: false
+                        }).addTo(map);
+
+                        L.circle([userLocation.lat, userLocation.lng], {
+                            radius: 1000,
+                            color: token('--vermilion'),
+                            weight: 1.5,
+                            dashArray: '4 4',
+                            fillColor: token('--vermilion'),
+                            fillOpacity: 0.06,
+                            interactive: false
+                        }).addTo(map);
+
+                        fetchNearbyComplaints();
+                    },
+                    function () {
+                        showLocationFallback();
+                    },
+                    { enableHighAccuracy: true, timeout: 8000 }
+                );
+            }
+
+            function fetchNearbyComplaints() {
+                var queryLat = userLocation ? userLocation.lat : 23.2599;
+                var queryLng = userLocation ? userLocation.lng : 77.4126;
+                var params = new URLSearchParams({
+                    lat: queryLat,
+                    lng: queryLng,
+                    radiusMeters: 1000
                 });
 
-                const marker = L.marker([lat, lng], { icon: markerIcon });
-                marker.bindPopup(`
-                    <div style="font-family: var(--font-sans); padding: 4px;">
-                        <strong style="color: var(--ink); font-size: 0.9rem; display: block; margin-bottom: 4px;">${escapeHtml(type)}</strong>
-                        <p style="font-size: 0.75rem; color: var(--ink-3); margin-bottom: 8px;">${escapeHtml(address)}</p>
-                        <a href="/Complaint/Details/${id}" style="display: inline-block; padding: 4px 12px; background: var(--vermilion); color: var(--paper-raised); border-radius: 9999px; font-size: 0.75rem; font-weight: 600; text-decoration: none;">
-                            View Details & Proofs
-                        </a>
-                    </div>
-                `);
-                marker.addTo(map);
-                mapMarkers.push(marker);
+                fetch('/Map/Nearby?' + params.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('Nearby request failed');
+                        }
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        loadFailed = false;
+                        allComplaints = Array.isArray(data) ? data : [];
+                        applyFilters();
+                    })
+                    .catch(function () {
+                        loadFailed = true;
+                        allComplaints = [];
+                        applyFilters();
+                    });
             }
-        });
-    }
 
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text || '';
-        return div.innerHTML;
-    }
-</script>
+            function applyFilters() {
+                var filtered = allComplaints.filter(function (item) {
+                    if (currentCategoryFilter === 'all') {
+                        return true;
+                    }
+                    var type = item.ProblemType || item.problemType || '';
+                    return type.toLowerCase().indexOf(currentCategoryFilter.toLowerCase()) !== -1;
+                });
+
+                countLabel.textContent = caseCount(filtered.length) + ' in area';
+                streamCount.textContent = caseCount(filtered.length);
+                renderNearbyList(filtered);
+                renderListView(filtered);
+                renderMapMarkers(filtered);
+            }
+
+            function normalizeComplaint(item) {
+                return {
+                    id: item.ComplaintId || item.complaintId || item.id,
+                    type: item.ProblemType || item.problemType || 'Civic case',
+                    status: item.Status || item.status || 'Pending',
+                    address: item.Address || item.address || 'Address not recorded',
+                    distance: item.Distance || item.distance || 0,
+                    lat: Number(item.Latitude || item.latitude),
+                    lng: Number(item.Longitude || item.longitude)
+                };
+            }
+
+            function renderNearbyList(complaints) {
+                if (complaints.length === 0) {
+                    streamList.innerHTML = emptyStateHtml();
+                    return;
+                }
+
+                streamList.innerHTML = complaints.map(function (item) {
+                    var c = normalizeComplaint(item);
+                    var info = statusInfo(c.status);
+                    return '' +
+                        '<a href="/Complaint/Details/' + encodeURIComponent(c.id) + '" class="nearby-item">' +
+                            '<span class="nearby-item__head">' +
+                                '<span class="stamp stamp--' + info.tone + '">' + info.label + '</span>' +
+                                '<span class="nearby-item__distance">' + escapeHtml(distanceText(c.distance)) + '</span>' +
+                            '</span>' +
+                            '<span class="nearby-item__title">' + escapeHtml(c.type) + '</span>' +
+                            '<span class="nearby-item__address">' + escapeHtml(c.address) + '</span>' +
+                            '<span class="nearby-item__id">Case #' + escapeHtml(c.id) + '</span>' +
+                        '</a>';
+                }).join('');
+            }
+
+            function renderListView(complaints) {
+                if (complaints.length === 0) {
+                    listItems.innerHTML = '<li>' + emptyStateHtml() + '</li>';
+                    return;
+                }
+
+                listItems.innerHTML = complaints.map(function (item) {
+                    var c = normalizeComplaint(item);
+                    var info = statusInfo(c.status);
+                    return '' +
+                        '<li>' +
+                            '<a href="/Complaint/Details/' + encodeURIComponent(c.id) + '" class="nearby-list-item">' +
+                                '<span class="nearby-list-item__head">' +
+                                    '<span class="stamp stamp--' + info.tone + '">' + info.label + '</span>' +
+                                    '<span class="nearby-list-item__distance">' + escapeHtml(distanceText(c.distance)) + '</span>' +
+                                '</span>' +
+                                '<span class="nearby-list-item__title">' + escapeHtml(c.type) + '</span>' +
+                                '<span class="nearby-list-item__address">' + escapeHtml(c.address) + '</span>' +
+                                '<span class="nearby-list-item__id">Case #' + escapeHtml(c.id) + '</span>' +
+                            '</a>' +
+                        '</li>';
+                }).join('');
+            }
+
+            function popupHtml(c, info) {
+                return '' +
+                    '<div class="nearby-popup">' +
+                        '<span class="nearby-popup__id">Case #' + escapeHtml(c.id) + '</span>' +
+                        '<strong class="nearby-popup__title">' + escapeHtml(c.type) + '</strong>' +
+                        '<p class="nearby-popup__address">' + escapeHtml(c.address) + '</p>' +
+                        '<a class="nearby-popup__link" href="/Complaint/Details/' + encodeURIComponent(c.id) + '">Open case</a>' +
+                    '</div>';
+            }
+
+            function renderMapMarkers(complaints) {
+                mapMarkers.forEach(function (marker) {
+                    map.removeLayer(marker);
+                });
+                mapMarkers = [];
+
+                complaints.forEach(function (item) {
+                    var c = normalizeComplaint(item);
+                    if (!isFinite(c.lat) || !isFinite(c.lng) || (c.lat === 0 && c.lng === 0)) {
+                        return;
+                    }
+                    var info = statusInfo(c.status);
+                    var icon = L.divIcon({
+                        className: 'nearby-marker-hit',
+                        html: '<span class="nearby-marker nearby-marker--' + info.tone + '" aria-hidden="true"></span>',
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    });
+                    var marker = L.marker([c.lat, c.lng], {
+                        icon: icon,
+                        keyboard: true,
+                        title: c.type + ' · ' + info.label,
+                        alt: 'Case #' + c.id + ', ' + c.type + ', ' + info.label
+                    });
+                    marker.bindPopup(popupHtml(c, info), { maxWidth: 260 });
+                    marker.on('add', function () {
+                        var el = marker.getElement();
+                        if (el) {
+                            el.setAttribute('role', 'button');
+                            el.setAttribute('tabindex', '0');
+                            el.setAttribute('aria-label', 'Case #' + c.id + ', ' + c.type + ', ' + info.label + ', ' + distanceText(c.distance));
+                        }
+                    });
+                    marker.addTo(map);
+                    mapMarkers.push(marker);
+                });
+            }
+
+            function setView(mode) {
+                viewMode = mode === 'list' ? 'list' : 'map';
+                mapEl.hidden = viewMode === 'list';
+                listView.hidden = viewMode !== 'list';
+                viewButtons.forEach(function (button) {
+                    var active = button.getAttribute('data-view') === viewMode;
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+                if (viewMode === 'map') {
+                    requestAnimationFrame(function () {
+                        map.invalidateSize();
+                    });
+                }
+            }
+
+            filterButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    filterButtons.forEach(function (item) {
+                        item.classList.remove('is-active');
+                        item.setAttribute('aria-pressed', 'false');
+                    });
+                    button.classList.add('is-active');
+                    button.setAttribute('aria-pressed', 'true');
+                    currentCategoryFilter = button.getAttribute('data-category') || 'all';
+                    applyFilters();
+                });
+            });
+
+            viewButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    setView(button.getAttribute('data-view'));
+                });
+            });
+
+            initializeMap();
+            getCurrentLocation();
+        });
+    </script>
 }
