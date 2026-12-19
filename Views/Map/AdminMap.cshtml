@@ -258,6 +258,17 @@
                 return count + (count === 1 ? ' case' : ' cases');
             }
 
+            function filterFeatures(features) {
+                return (features || []).filter(function (feature) {
+                    if (!feature || !feature.geometry || !feature.geometry.coordinates) {
+                        return false;
+                    }
+                    var lng = Number(feature.geometry.coordinates[0]);
+                    var lat = Number(feature.geometry.coordinates[1]);
+                    return !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0);
+                });
+            }
+
             function escapeHtml(value) {
                 var div = document.createElement('div');
                 div.textContent = value == null ? '' : String(value);
@@ -302,6 +313,9 @@
                 });
                 clustersLayer.on('animationend', labelClusters);
                 map.on('zoomend', labelClusters);
+                new MutationObserver(function () {
+                    requestAnimationFrame(labelClusters);
+                }).observe(mapEl, { childList: true, subtree: true });
 
                 requestAnimationFrame(function () {
                     map.invalidateSize();
@@ -333,6 +347,7 @@
             function enableMarkerKeyboard(marker, feature) {
                 var props = feature.properties || {};
                 var info = statusInfo(props.status);
+                var label = 'Case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label + ', reported ' + ageText(props.createdAt);
                 marker.on('add', function () {
                     var el = marker.getElement();
                     if (!el) {
@@ -340,7 +355,18 @@
                     }
                     el.setAttribute('tabindex', '0');
                     el.setAttribute('role', 'button');
-                    el.setAttribute('aria-label', 'Case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label + ', reported ' + ageText(props.createdAt));
+                    el.setAttribute('aria-label', label);
+                    if (el.getAttribute('data-gis-keyboard') === '1') {
+                        return;
+                    }
+                    el.setAttribute('data-gis-keyboard', '1');
+                    el.addEventListener('keydown', function (event) {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            marker.fire('click');
+                        }
+                    });
                 });
             }
 
@@ -377,7 +403,7 @@
                     })
                     .then(function (data) {
                         loadError = false;
-                        allFeatures = data && data.features ? data.features : [];
+                        allFeatures = filterFeatures(data && data.features ? data.features : []);
                         if (activeSelection) {
                             closeDrawer(false);
                         }
@@ -413,7 +439,7 @@
                     var coordinates = feature.geometry.coordinates;
                     var lng = coordinates[0];
                     var lat = coordinates[1];
-                    if (isNaN(lat) || isNaN(lng)) {
+                    if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
                         return;
                     }
 
@@ -432,7 +458,7 @@
 
                     var marker = L.marker([lat, lng], {
                         icon: icon,
-                        keyboard: true,
+                        keyboard: false,
                         title: (props.type || 'Civic case') + ' · ' + info.label,
                         alt: 'Case #' + props.id + ', ' + (props.type || 'civic case') + ', ' + info.label
                     });

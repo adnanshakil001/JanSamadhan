@@ -772,7 +772,7 @@ body.app-legacy-body {
 }
 
 .gis-drawer__age {
-  margin: -8px 0 0;
+  margin: 2px 0 0;
   color: var(--ink-3);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -859,6 +859,7 @@ body.app-legacy-body {
     left: 12px;
     right: 12px;
     width: auto;
+    max-width: none;
     max-height: 46dvh;
   }
 

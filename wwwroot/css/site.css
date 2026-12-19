@@ -1,8 +1,6 @@
-@import url("tokens.css");
-
 /* ==========================================================================
    JanSamadhan — Global component styles
-   Tokens: wwwroot/css/tokens.css (imported above — single source of truth)
+   Tokens: wwwroot/css/tokens.css (linked before this file in _Layout)
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
