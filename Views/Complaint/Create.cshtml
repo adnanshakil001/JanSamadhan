@@ -1,181 +1,257 @@
+@using System.Globalization
 @{
-    ViewData["Title"] = "Report a Problem — JanSamadhan";
+    ViewData["Title"] = "Report an issue — JanSamadhan";
+
+    var isPostBack = string.Equals(Context.Request.Method, "POST", StringComparison.OrdinalIgnoreCase);
+    string Posted(string key) => isPostBack && Context.Request.HasFormContentType && Context.Request.Form.ContainsKey(key)
+        ? Context.Request.Form[key].ToString()
+        : string.Empty;
+
+    var postedCategory = Posted("problemType");
+    var postedDescription = Posted("description");
+    var postedAddress = Posted("address");
+    var postedLat = Posted("latitude");
+    var postedLng = Posted("longitude");
+    var hasErrors = isPostBack && !ViewData.ModelState.IsValid;
+
+    double? initialLat = double.TryParse(postedLat, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedLat) ? parsedLat : null;
+    double? initialLng = double.TryParse(postedLng, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedLng) ? parsedLng : null;
+    var hasInitialPoint = initialLat.HasValue && initialLng.HasValue;
+
+    var categories = new[]
+    {
+        new { Value = "Pothole", Label = "Pothole", Department = "Public Works", Icon = "pothole" },
+        new { Value = "Streetlight", Label = "Streetlight", Department = "Public Works", Icon = "streetlight" },
+        new { Value = "Water Disposal", Label = "Water leak", Department = "Utilities", Icon = "water" },
+        new { Value = "Traffic Signal", Label = "Traffic light", Department = "Traffic Management", Icon = "traffic" },
+        new { Value = "Sewer Lids", Label = "Sewer lid", Department = "Utilities", Icon = "sewer" },
+        new { Value = "Bridges", Label = "Bridge", Department = "Public Works", Icon = "bridge" }
+    };
+
+    var postedDept = categories.FirstOrDefault(c => c.Value == postedCategory)?.Department ?? string.Empty;
+    var postedLabel = categories.FirstOrDefault(c => c.Value == postedCategory)?.Label;
 }
 
-<div class="report-page-header">
-    <nav class="report-breadcrumbs" aria-label="Breadcrumb">
-        <a href="/Complaint"><i class="fas fa-clipboard-list me-1" aria-hidden="true"></i>My Complaints</a>
-        <span aria-hidden="true">/</span>
-        <span class="text-dark fw-semibold" aria-current="page">Report New Problem</span>
-    </nav>
-    <h1 class="report-title">Report a Civic Problem</h1>
-    <p class="report-subtitle">Pinpoint the exact location on the map, select the category, and upload photo proof for automatic municipal triage.</p>
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Citizen intake</p>
+        <h1 class="page-header__title">Report an issue</h1>
+        <p class="page-header__sub">One report. One case number. One crew.</p>
+    </div>
+</header>
+
+@if (hasErrors)
+{
+    <div class="intake-alert" role="alert">
+        <p class="intake-alert__title">The report could not be filed.</p>
+        <ul class="intake-alert__list">
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <li>@error.ErrorMessage</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="intake-alert" id="formAlert" role="alert" hidden>
+    <p class="intake-alert__title" data-alert-text>Check the report before submitting.</p>
 </div>
 
-<form method="post" action="/Complaint/Create" enctype="multipart/form-data" id="complaintForm" novalidate>
+<form method="post" action="/Complaint/Create" enctype="multipart/form-data" id="complaintForm" class="intake-layout" novalidate>
     @Html.AntiForgeryToken()
 
-    <div class="report-grid">
-        <!-- Left Column: Problem Details Form -->
-        <div class="report-form-col">
-            <div class="report-card">
-                <div class="report-section-title">
-                    <span class="report-section-number">1</span>
-                    <span>Issue Information</span>
-                </div>
+    <!-- 01 What -->
+    <section class="intake-section intake-section--what" aria-labelledby="whatHeading">
+        <div class="intake-section__head">
+            <span class="intake-section__num" aria-hidden="true">01</span>
+            <h2 class="intake-section__title" id="whatHeading">What</h2>
+        </div>
 
-                <!-- Problem Category Quick-Select Grid -->
-                <div class="form-field-group">
-                    <label class="form-field-label" for="problemType">
-                        Problem Category <span class="text-danger">*</span>
+        <fieldset class="category-fieldset">
+            <legend class="field__label">Category</legend>
+            <div class="category-list" role="radiogroup" aria-label="Category">
+                @foreach (var cat in categories)
+                {
+                    var isSelected = postedCategory == cat.Value;
+                    <label class="category-row @(isSelected ? "is-selected" : "")">
+                        <input class="visually-hidden category-row__input"
+                               type="radio"
+                               name="category"
+                               value="@cat.Value"
+                               data-department="@cat.Department"
+                               checked="@isSelected" />
+                        <span class="category-row__icon" aria-hidden="true">
+                            @if (cat.Icon == "pothole")
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 8 4M20 20 16 4" /><path d="M9.5 9.5c1.8-1.2 3.2-1.2 5 0M9 14c2-1 4-1 6 0" /></svg>
+                            }
+                            else if (cat.Icon == "streetlight")
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21V5" /><path d="M8 5h7" /><path d="M15 5v3" /><path d="M13.5 8h3l1 3h-5z" /></svg>
+                            }
+                            else if (cat.Icon == "water")
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5 5.2 5 9a5 5 0 0 1-10 0c0-3.8 5-9 5-9z" /></svg>
+                            }
+                            else if (cat.Icon == "traffic")
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="16" rx="3" /><path d="M12 7h.01M12 11h.01M12 15h.01M12 19v2" /></svg>
+                            }
+                            else if (cat.Icon == "sewer")
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8" /><path d="M6 9h12M6 15h12M9 4.5v15M15 4.5v15" /></svg>
+                            }
+                            else
+                            {
+                                <svg class="category-row__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18" /><path d="M5 17V9a7 7 0 0 1 14 0v8" /><path d="M9 17v-4M15 17v-4" /></svg>
+                            }
+                        </span>
+                        <span class="category-row__text">
+                            <span class="category-row__label">@cat.Label</span>
+                            <span class="category-row__dept">@cat.Department</span>
+                        </span>
                     </label>
+                }
+            </div>
 
-                    <div class="category-grid" role="radiogroup" aria-label="Select Problem Category">
-                        <button type="button" class="category-tile" data-value="Pothole" data-department="Public Works" role="radio" aria-checked="false">
-                            <i class="fas fa-road" aria-hidden="true"></i>
-                            <span>Pothole</span>
-                        </button>
-                        <button type="button" class="category-tile" data-value="Streetlight" data-department="Public Works" role="radio" aria-checked="false">
-                            <i class="fas fa-lightbulb" aria-hidden="true"></i>
-                            <span>Streetlight</span>
-                        </button>
-                        <button type="button" class="category-tile" data-value="Water Disposal" data-department="Utilities" role="radio" aria-checked="false">
-                            <i class="fas fa-faucet-drip" aria-hidden="true"></i>
-                            <span>Water Leak</span>
-                        </button>
-                        <button type="button" class="category-tile" data-value="Traffic Signal" data-department="Traffic Management" role="radio" aria-checked="false">
-                            <i class="fas fa-traffic-light" aria-hidden="true"></i>
-                            <span>Traffic Light</span>
-                        </button>
-                        <button type="button" class="category-tile" data-value="Sewer Lids" data-department="Utilities" role="radio" aria-checked="false">
-                            <i class="fas fa-circle-dot" aria-hidden="true"></i>
-                            <span>Sewer Lid</span>
-                        </button>
-                        <button type="button" class="category-tile" data-value="Bridges" data-department="Public Works" role="radio" aria-checked="false">
-                            <i class="fas fa-archway" aria-hidden="true"></i>
-                            <span>Bridge</span>
-                        </button>
-                    </div>
+            <!-- Model binding select; kept in the form but out of the tab order -->
+            <select class="visually-hidden" name="problemType" id="problemType" tabindex="-1" aria-hidden="true">
+                <option value="">Select a category</option>
+                @foreach (var cat in categories)
+                {
+                    <option value="@cat.Value" data-department="@cat.Department" selected="@(postedCategory == cat.Value)">@cat.Label</option>
+                }
+            </select>
+        </fieldset>
 
-                    <!-- Synchronized Select Field (preserves standard validation & binding) -->
-                    <select class="form-field-select" name="problemType" id="problemType" required>
-                        <option value="">-- Or choose from list --</option>
-                        <option data-department="Public Works" value="Pothole">Pothole</option>
-                        <option data-department="Public Works" value="Streetlight">Streetlight</option>
-                        <option data-department="Utilities" value="Water Disposal">Water Disposal</option>
-                        <option data-department="Traffic Management" value="Traffic Signal">Traffic Signal</option>
-                        <option data-department="Utilities" value="Sewer Lids">Sewer Lids</option>
-                        <option data-department="Public Works" value="Bridges">Bridges</option>
-                    </select>
+        <div class="field">
+            <label for="description">Description <span class="intake-label__opt">Optional</span></label>
+            <textarea id="description"
+                      name="description"
+                      rows="3"
+                      maxlength="1000"
+                      placeholder="What should the crew know? Depth, landmark, hazard...">@postedDescription</textarea>
+        </div>
+    </section>
+
+    <!-- 02 Where (address + coordinates) -->
+    <section class="intake-section intake-section--where" aria-labelledby="whereHeading">
+        <div class="intake-section__head">
+            <span class="intake-section__num" aria-hidden="true">02</span>
+            <h2 class="intake-section__title" id="whereHeading">Where</h2>
+        </div>
+
+        <div class="field">
+            <label for="address">Street address</label>
+            <input type="text"
+                   id="address"
+                   name="address"
+                   class="field__control"
+                   value="@postedAddress"
+                   placeholder="Pin on the map, or type and press Enter"
+                   autocomplete="off" />
+            <p class="field__hint">Typing an address and pressing Enter finds it on the map.</p>
+        </div>
+
+        <p class="intake-coords" id="coordsReadout">
+            @(hasInitialPoint
+                ? $"{initialLat!.Value.ToString("F5", CultureInfo.InvariantCulture)}, {initialLng!.Value.ToString("F5", CultureInfo.InvariantCulture)}"
+                : "No point selected")
+        </p>
+
+        <input type="hidden" id="latitude" name="latitude" value="@postedLat" />
+        <input type="hidden" id="longitude" name="longitude" value="@postedLng" />
+    </section>
+
+    <!-- 03 Proof -->
+    <section class="intake-section intake-section--proof" aria-labelledby="proofHeading">
+        <div class="intake-section__head">
+            <span class="intake-section__num" aria-hidden="true">03</span>
+            <h2 class="intake-section__title" id="proofHeading">Proof</h2>
+        </div>
+
+        <div class="field">
+            <label for="photo">Photo <span class="intake-label__opt">Optional, speeds up dispatch</span></label>
+
+            <div class="photo-dropzone" id="photoDropzone" tabindex="0" role="button" aria-label="Add a photo">
+                <svg class="photo-dropzone__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+                    <circle cx="12" cy="13.5" r="3.5" />
+                </svg>
+                <span class="photo-dropzone__title">Add a photo</span>
+                <span class="photo-dropzone__hint">JPG, PNG, or WebP · up to 15MB</span>
+                <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" class="visually-hidden" />
+            </div>
+
+            <div class="photo-preview" id="photoPreview" hidden>
+                <img src="" alt="" id="photoPreviewImg" class="photo-preview__thumb" />
+                <div class="photo-preview__meta">
+                    <span class="photo-preview__name" id="photoPreviewName"></span>
+                    <span class="photo-preview__size" id="photoPreviewSize"></span>
                 </div>
-
-                <!-- Auto-Routing Department Banner -->
-                <div class="department-badge-box" id="departmentInfo" style="display: none;" role="status" aria-live="polite">
-                    <i class="fas fa-route" aria-hidden="true"></i>
-                    <div>
-                        <span class="d-block small text-muted">Intelligent Department Routing:</span>
-                        <strong id="assignedDepartment" class="text-dark">Public Works</strong>
-                    </div>
-                </div>
-
-                <!-- Description Input -->
-                <div class="form-field-group">
-                    <label class="form-field-label" for="description">
-                        Description <span class="text-muted fw-normal">(Optional context)</span>
-                    </label>
-                    <textarea class="form-field-textarea" 
-                              id="description" 
-                              name="description" 
-                              rows="3" 
-                              placeholder="Provide extra details (e.g. depth of pothole, pole serial number, safety hazards)..."></textarea>
-                </div>
-
-                <!-- Drag & Drop Photo Upload Zone -->
-                <div class="form-field-group">
-                    <label class="form-field-label">
-                        Photo Evidence <span class="text-muted fw-normal">(Speeds up dispatch)</span>
-                    </label>
-
-                    <div class="photo-dropzone" id="photoDropzone" tabindex="0" role="button" aria-label="Upload photo evidence">
-                        <i class="fas fa-cloud-arrow-up photo-dropzone__icon" aria-hidden="true"></i>
-                        <p class="photo-dropzone__title">Drag & drop your photo here, or browse</p>
-                        <p class="photo-dropzone__hint">Supports JPG, PNG, WebP up to 15MB</p>
-                        <input type="file" id="photo" name="photo" accept="image/*" class="visually-hidden" />
-                    </div>
-
-                    <!-- Live Image Preview Card -->
-                    <div class="photo-preview-card" id="photoPreviewCard" aria-live="polite">
-                        <div class="photo-preview-info">
-                            <img src="" id="photoPreviewImg" alt="Selected photo evidence thumbnail" class="photo-preview-thumb" />
-                            <div>
-                                <div class="photo-preview-name" id="photoPreviewName">photo.jpg</div>
-                                <span class="small text-muted" id="photoPreviewSize">0 KB</span>
-                            </div>
-                        </div>
-                        <button type="button" class="photo-remove-btn" id="photoRemoveBtn" aria-label="Remove photo">
-                            <i class="fas fa-trash-can" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Detected Address Display Field -->
-                <div class="form-field-group">
-                    <label class="form-field-label" for="address">
-                        Incident Street Address <span class="text-danger">*</span>
-                    </label>
-                    <input class="form-field-input" 
-                           type="text" 
-                           id="address" 
-                           name="address" 
-                           placeholder="Pin location on map to detect address..." 
-                           required />
-                </div>
-
-                <!-- Hidden Latitude and Longitude Coordinates -->
-                <input type="hidden" id="latitude" name="latitude" required />
-                <input type="hidden" id="longitude" name="longitude" required />
-
-                <button type="submit" class="report-submit-btn" id="btnSubmitComplaint">
-                    <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                    <span>Submit Grievance (+10 Civic Pts)</span>
+                <button type="button" class="photo-preview__remove" id="photoRemove" aria-label="Remove photo">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
+    </section>
 
-        <!-- Right Column: Sticky Interactive Map Picker -->
-        <div class="report-map-col">
-            <div class="map-sticky-wrapper">
-                <div class="map-card-container">
-                    <div class="map-card-header">
-                        <div>
-                            <h2 class="h6 fw-bold mb-0 text-dark">2. Tag Precise Location</h2>
-                            <small class="text-muted">Click anywhere to move the pin marker</small>
-                        </div>
-                        <span class="badge bg-light text-secondary border px-2 py-1">
-                            <i class="fas fa-map-pin me-1 text-primary" aria-hidden="true"></i>GIS Map
-                        </span>
-                    </div>
-
-                    <div id="map" class="map-canvas" role="region" aria-label="Interactive incident map"></div>
-
-                    <!-- Floating Locate Me Button -->
-                    <button type="button" 
-                            class="map-locate-btn" 
-                            id="btnLocateMe" 
-                            title="Center to my current GPS location" 
-                            aria-label="Use my current GPS location">
-                        <i class="fas fa-crosshairs" aria-hidden="true"></i>
-                    </button>
-
-                    <!-- Floating Address Resolution Status Pill -->
-                    <div class="map-status-pill" id="mapStatusPill">
-                        <i class="fas fa-circle-notch fa-spin" id="mapStatusSpinner" aria-hidden="true"></i>
-                        <span id="mapStatusText">Click map to set location</span>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="intake-submit">
+        <button type="submit" class="btn btn--primary intake-submit__btn" id="btnSubmitComplaint">
+            <span>Submit report</span>
+        </button>
+        <p class="intake-submit__note">You'll get a case number immediately.</p>
     </div>
+
+    <!-- Map column: pin + live draft case (after the form on mobile, right column on desktop) -->
+    <aside class="intake-map-col" aria-label="Location picker and draft case">
+        <div class="map-card">
+            <div class="map-card__head">
+                <p class="map-card__kicker">Pinpoint</p>
+                <h2 class="map-card__title">Pick the exact spot</h2>
+            </div>
+
+            <div id="map"
+                 class="map-canvas"
+                 tabindex="0"
+                 role="application"
+                 aria-label="Location map. Arrow keys pan, Enter drops a pin at the centre."></div>
+
+            <button type="button" class="map-locate" id="btnLocateMe" aria-label="Use my location">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="6" />
+                    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                    <circle cx="12" cy="12" r="1.5" />
+                </svg>
+                <span>Use my location</span>
+            </button>
+
+            <p class="map-status" id="mapStatus" role="status" aria-live="polite">Click the map to set a location</p>
+            <p class="map-hint">Arrow keys pan the map; Enter drops the pin at the centre. The address field is an alternative on any device.</p>
+        </div>
+
+        <aside class="draft-case" aria-labelledby="draftHeading">
+            <div class="draft-case__head">
+                <p class="draft-case__kicker" id="draftHeading">Draft case</p>
+                <span class="stamp stamp--neutral">Draft</span>
+            </div>
+            <p class="draft-case__id">JS-####</p>
+            <dl class="draft-case__facts">
+                <div class="draft-case__fact">
+                    <dt>Category</dt>
+                    <dd id="draftCategory">@(string.IsNullOrEmpty(postedLabel) ? "Not selected" : postedLabel)</dd>
+                </div>
+                <div class="draft-case__fact">
+                    <dt>Routing</dt>
+                    <dd id="draftRouting">@(string.IsNullOrEmpty(postedDept) ? "Category routing" : $"Routed to {postedDept}")</dd>
+                </div>
+                <div class="draft-case__fact">
+                    <dt>Address</dt>
+                    <dd id="draftAddress" title="@postedAddress">@(string.IsNullOrWhiteSpace(postedAddress) ? "No location yet" : postedAddress)</dd>
+                </div>
+            </dl>
+        </aside>
+    </aside>
 </form>
 
 @section Styles {
@@ -185,228 +261,370 @@
 @section Scripts {
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Default Coordinates: Bhopal Municipal Center
+        // A fresh intake sheet clears any stale confirmation flag.
+        try { sessionStorage.removeItem('js:reportSubmitted'); } catch (e) { /* storage unavailable */ }
+
         const defaultLat = 23.2599;
         const defaultLng = 77.4126;
+        const initialLat = @(initialLat.HasValue ? initialLat.Value.ToString("0.######", CultureInfo.InvariantCulture) : "null");
+        const initialLng = @(initialLng.HasValue ? initialLng.Value.ToString("0.######", CultureInfo.InvariantCulture) : "null");
 
-        // Initialize Leaflet Map
-        const map = L.map('map', {
+        const mapEl = document.getElementById('map');
+        const statusEl = document.getElementById('mapStatus');
+        const latInput = document.getElementById('latitude');
+        const lngInput = document.getElementById('longitude');
+        const addressInput = document.getElementById('address');
+        const coordsReadout = document.getElementById('coordsReadout');
+        const locateBtn = document.getElementById('btnLocateMe');
+
+        const select = document.getElementById('problemType');
+        const radios = Array.from(document.querySelectorAll('.category-row__input'));
+        const draftCategory = document.getElementById('draftCategory');
+        const draftRouting = document.getElementById('draftRouting');
+        const draftAddress = document.getElementById('draftAddress');
+
+        const form = document.getElementById('complaintForm');
+        const submitBtn = document.getElementById('btnSubmitComplaint');
+        const formAlert = document.getElementById('formAlert');
+
+        function setStatus(text) {
+            if (statusEl && statusEl.textContent !== text) statusEl.textContent = text;
+        }
+
+        function updateDraft() {
+            const opt = select.options[select.selectedIndex];
+            const label = opt && opt.value ? opt.textContent : 'Not selected';
+            const dept = opt ? opt.getAttribute('data-department') : '';
+            const addr = addressInput ? addressInput.value.trim() : '';
+            if (draftCategory) draftCategory.textContent = label;
+            if (draftRouting) draftRouting.textContent = dept ? 'Routed to ' + dept : 'Category routing';
+            if (draftAddress) {
+                draftAddress.textContent = addr || 'No location yet';
+                draftAddress.title = addr;
+            }
+        }
+
+        function selectCategory(value) {
+            if (select.value !== value) select.value = value;
+            radios.forEach(function (radio) {
+                const on = radio.value === value;
+                radio.checked = on;
+                const row = radio.closest('.category-row');
+                if (row) row.classList.toggle('is-selected', on);
+            });
+            updateDraft();
+        }
+
+        radios.forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                if (radio.checked) selectCategory(radio.value);
+            });
+        });
+        select.addEventListener('change', function () { selectCategory(select.value); });
+
+        // ---- Map -----------------------------------------------------------
+        const map = L.map(mapEl, {
             zoomControl: true,
-            scrollWheelZoom: true
-        }).setView([defaultLat, defaultLng], 14);
+            scrollWheelZoom: false,
+            keyboard: false
+        }).setView([defaultLat, defaultLng], 13);
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors'
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
 
         let marker = null;
-        const statusPill = document.getElementById('mapStatusPill');
-        const statusSpinner = document.getElementById('mapStatusSpinner');
-        const statusText = document.getElementById('mapStatusText');
+        let geocodeSeq = 0;
 
-        // Custom High-Res Pulse SVG Pin Icon
-        function createCustomPin() {
+        function createPin() {
             return L.divIcon({
-                className: 'custom-map-pin',
-                iconSize: [40, 40],
-                iconAnchor: [20, 36],
-                html: `
-                    <div class="custom-map-pin__pulse"></div>
-                    <div class="custom-map-pin__icon"></div>
-                `
+                className: 'map-pin-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16],
+                html: '<span class="map-pin-hit"><span class="map-pin"></span></span>'
             });
         }
 
-        // Set Marker and Reverse Geocode
-        function setMarker(lat, lng, panTo = false) {
+        function updateCoords(lat, lng) {
+            if (latInput) latInput.value = lat.toFixed(6);
+            if (lngInput) lngInput.value = lng.toFixed(6);
+            if (coordsReadout) {
+                coordsReadout.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+            }
+        }
+
+        function setMarker(lat, lng, options) {
+            const opts = options || {};
             if (marker) {
                 marker.setLatLng([lat, lng]);
             } else {
                 marker = L.marker([lat, lng], {
-                    icon: createCustomPin(),
-                    draggable: true
+                    icon: createPin(),
+                    draggable: true,
+                    keyboard: false
                 }).addTo(map);
-
                 marker.on('dragend', function (e) {
                     const pos = e.target.getLatLng();
-                    setMarker(pos.lat, pos.lng, false);
+                    setMarker(pos.lat, pos.lng);
                 });
             }
 
-            if (panTo) {
-                map.panTo([lat, lng], { animate: true, duration: 0.5 });
+            updateCoords(lat, lng);
+            updateDraft();
+
+            if (opts.reverse === false) {
+                setStatus('Location pinned');
+                return;
             }
 
-            document.getElementById('latitude').value = lat.toFixed(6);
-            document.getElementById('longitude').value = lng.toFixed(6);
+            const seq = ++geocodeSeq;
+            setStatus('Resolving address…');
 
-            // Reverse Geocoding Status
-            statusSpinner.style.display = 'inline-block';
-            statusText.textContent = 'Resolving address...';
-
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`)
-                .then(r => r.json())
-                .then(d => {
-                    const resolved = d.display_name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-                    document.getElementById('address').value = resolved;
-                    statusSpinner.style.display = 'none';
-                    statusText.textContent = 'Location pinned';
+            fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng))
+                .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('geocode')); })
+                .then(function (d) {
+                    if (seq !== geocodeSeq) return;
+                    const resolved = (d && d.display_name) ? d.display_name : lat.toFixed(5) + ', ' + lng.toFixed(5);
+                    addressInput.value = resolved;
+                    updateDraft();
+                    setStatus('Location pinned');
                 })
-                .catch(() => {
-                    const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-                    document.getElementById('address').value = fallback;
-                    statusSpinner.style.display = 'none';
-                    statusText.textContent = 'Coordinates saved';
+                .catch(function () {
+                    if (seq !== geocodeSeq) return;
+                    addressInput.value = lat.toFixed(5) + ', ' + lng.toFixed(5);
+                    updateDraft();
+                    setStatus('Location pinned');
                 });
         }
 
-        // Click Map to Drop Pin
         map.on('click', function (e) {
             setMarker(e.latlng.lat, e.latlng.lng);
         });
 
-        // Current Location via Geolocation API
-        function locateUser() {
-            if (navigator.geolocation) {
-                statusSpinner.style.display = 'inline-block';
-                statusText.textContent = 'Locating GPS...';
-
-                navigator.geolocation.getCurrentPosition(
-                    pos => {
-                        const lat = pos.coords.latitude;
-                        const lng = pos.coords.longitude;
-                        map.setView([lat, lng], 16);
-                        setMarker(lat, lng);
-                    },
-                    err => {
-                        statusSpinner.style.display = 'none';
-                        statusText.textContent = 'GPS permission denied';
-                    },
-                    { enableHighAccuracy: true, timeout: 8000 }
-                );
-            }
-        }
-
-        document.getElementById('btnLocateMe').addEventListener('click', locateUser);
-
-        // Initial Location attempt
-        locateUser();
-
-        // Synchronize Category Tiles with Select Dropdown
-        const categoryTiles = document.querySelectorAll('.category-tile');
-        const selectProblemType = document.getElementById('problemType');
-        const deptInfo = document.getElementById('departmentInfo');
-        const deptText = document.getElementById('assignedDepartment');
-
-        categoryTiles.forEach(tile => {
-            tile.addEventListener('click', function () {
-                categoryTiles.forEach(t => {
-                    t.classList.remove('active');
-                    t.setAttribute('aria-checked', 'false');
-                });
-                this.classList.add('active');
-                this.setAttribute('aria-checked', 'true');
-
-                const val = this.getAttribute('data-value');
-                selectProblemType.value = val;
-                updateDepartment(this.getAttribute('data-department'));
-            });
-        });
-
-        selectProblemType.addEventListener('change', function () {
-            const selectedOpt = this.options[this.selectedIndex];
-            const dept = selectedOpt ? selectedOpt.getAttribute('data-department') : null;
-            
-            categoryTiles.forEach(t => {
-                if (t.getAttribute('data-value') === this.value) {
-                    t.classList.add('active');
-                    t.setAttribute('aria-checked', 'true');
-                } else {
-                    t.classList.remove('active');
-                    t.setAttribute('aria-checked', 'false');
+        // Keyboard: arrows pan, Enter drops a pin at the centre.
+        mapEl.addEventListener('keydown', function (e) {
+            switch (e.key) {
+                case 'ArrowUp':
+                    map.panBy([0, -140]); e.preventDefault(); break;
+                case 'ArrowDown':
+                    map.panBy([0, 140]); e.preventDefault(); break;
+                case 'ArrowLeft':
+                    map.panBy([-140, 0]); e.preventDefault(); break;
+                case 'ArrowRight':
+                    map.panBy([140, 0]); e.preventDefault(); break;
+                case 'Enter': {
+                    const c = map.getCenter();
+                    setMarker(c.lat, c.lng);
+                    e.preventDefault();
+                    break;
                 }
-            });
-
-            updateDepartment(dept);
+                case '+':
+                case '=':
+                    map.zoomIn(); e.preventDefault(); break;
+                case '-':
+                    map.zoomOut(); e.preventDefault(); break;
+            }
         });
 
-        function updateDepartment(dept) {
-            if (dept) {
-                deptText.textContent = dept;
-                deptInfo.style.display = 'flex';
-            } else {
-                deptInfo.style.display = 'none';
+        function locateUser() {
+            if (!('geolocation' in navigator)) {
+                setStatus('GPS permission denied');
+                return;
             }
+            setStatus('Locating…');
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    map.setView([lat, lng], 16);
+                    setMarker(lat, lng);
+                },
+                function () {
+                    setStatus('GPS permission denied');
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+            );
         }
 
-        // Drag & Drop File Upload Handling
+        if (locateBtn) locateBtn.addEventListener('click', locateUser);
+
+        // Typing an address and pressing Enter geocodes it to a pin.
+        function geocodeAddress() {
+            const q = addressInput.value.trim();
+            if (q.length < 3) return;
+            const seq = ++geocodeSeq;
+            setStatus('Resolving address…');
+            fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(q))
+                .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('geocode')); })
+                .then(function (list) {
+                    if (seq !== geocodeSeq) return;
+                    if (!list || !list.length) {
+                        setStatus('Address not found');
+                        return;
+                    }
+                    const lat = parseFloat(list[0].lat);
+                    const lng = parseFloat(list[0].lon);
+                    if (!isFinite(lat) || !isFinite(lng)) {
+                        setStatus('Address not found');
+                        return;
+                    }
+                    map.setView([lat, lng], 16);
+                    addressInput.value = list[0].display_name || q;
+                    setMarker(lat, lng, { reverse: false });
+                    updateDraft();
+                })
+                .catch(function () {
+                    if (seq === geocodeSeq) setStatus('Address not found');
+                });
+        }
+
+        addressInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                geocodeAddress();
+            }
+        });
+        addressInput.addEventListener('input', updateDraft);
+
+        // Restore a submitted point after a validation error.
+        if (initialLat !== null && initialLng !== null) {
+            map.setView([initialLat, initialLng], 15);
+            setMarker(initialLat, initialLng, { reverse: false });
+        }
+
+        // ---- Photo dropzone ------------------------------------------------
         const dropzone = document.getElementById('photoDropzone');
         const fileInput = document.getElementById('photo');
-        const previewCard = document.getElementById('photoPreviewCard');
+        const preview = document.getElementById('photoPreview');
         const previewImg = document.getElementById('photoPreviewImg');
         const previewName = document.getElementById('photoPreviewName');
         const previewSize = document.getElementById('photoPreviewSize');
-        const removeBtn = document.getElementById('photoRemoveBtn');
+        const removeBtn = document.getElementById('photoRemove');
 
-        dropzone.addEventListener('click', () => fileInput.click());
-        dropzone.addEventListener('keydown', e => {
+        dropzone.addEventListener('click', function (e) {
+            if (e.target === fileInput) return;
+            fileInput.click();
+        });
+        dropzone.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 fileInput.click();
             }
         });
-
-        dropzone.addEventListener('dragover', e => {
+        dropzone.addEventListener('dragover', function (e) {
             e.preventDefault();
-            dropzone.classList.add('dragover');
+            dropzone.classList.add('is-dragover');
         });
-
-        dropzone.addEventListener('dragleave', () => {
-            dropzone.classList.remove('dragover');
+        dropzone.addEventListener('dragleave', function () {
+            dropzone.classList.remove('is-dragover');
         });
-
-        dropzone.addEventListener('drop', e => {
+        dropzone.addEventListener('drop', function (e) {
             e.preventDefault();
-            dropzone.classList.remove('dragover');
+            dropzone.classList.remove('is-dragover');
             if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
                 fileInput.files = e.dataTransfer.files;
-                handleFileSelect(e.dataTransfer.files[0]);
+                handleFile(fileInput.files[0]);
             }
         });
-
         fileInput.addEventListener('change', function () {
-            if (this.files && this.files.length > 0) {
-                handleFileSelect(this.files[0]);
-            }
+            if (fileInput.files && fileInput.files.length > 0) handleFile(fileInput.files[0]);
         });
 
-        function handleFileSelect(file) {
-            if (!file || !file.type.startsWith('image/')) {
-                if (window.showToast) {
-                    window.showToast('Please upload an image file (JPG, PNG, WebP).', 'warning');
-                } else {
-                    alert('Please upload an image file (JPG, PNG, WebP).');
-                }
+        function showFormAlert(message) {
+            if (!formAlert) return;
+            const text = formAlert.querySelector('[data-alert-text]');
+            if (text) text.textContent = message;
+            formAlert.hidden = false;
+            const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            formAlert.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+        }
+
+        function clearFormAlert() {
+            if (formAlert) formAlert.hidden = true;
+        }
+
+        function handleFile(file) {
+            if (!file) return;
+            clearFormAlert();
+            const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+            if (allowed.indexOf(file.type) === -1) {
+                showFormAlert('Choose a JPG, PNG, or WebP image.');
+                fileInput.value = '';
                 return;
             }
-
+            if (file.size > 15 * 1024 * 1024) {
+                showFormAlert('That photo is over 15MB. Choose a smaller file.');
+                fileInput.value = '';
+                return;
+            }
             previewName.textContent = file.name;
-            previewSize.textContent = (file.size / 1024).toFixed(1) + ' KB';
-
+            previewSize.textContent = file.size >= 1048576
+                ? (file.size / 1048576).toFixed(1) + ' MB'
+                : file.size >= 1024
+                    ? (file.size / 1024).toFixed(0) + ' KB'
+                    : file.size + ' B';
             const reader = new FileReader();
-            reader.onload = e => {
+            reader.onload = function (e) {
                 previewImg.src = e.target.result;
-                previewCard.classList.add('active');
+                previewImg.alt = 'Selected photo: ' + file.name;
+                preview.hidden = false;
+                dropzone.classList.add('has-file');
             };
             reader.readAsDataURL(file);
         }
 
-        removeBtn.addEventListener('click', () => {
+        removeBtn.addEventListener('click', function () {
             fileInput.value = '';
             previewImg.src = '';
-            previewCard.classList.remove('active');
+            previewImg.alt = '';
+            preview.hidden = true;
+            dropzone.classList.remove('has-file');
+            dropzone.focus();
         });
+
+        // ---- Submit --------------------------------------------------------
+        form.addEventListener('submit', function (e) {
+            if (submitBtn.disabled) {
+                e.preventDefault();
+                return;
+            }
+
+            clearFormAlert();
+
+            if (!select.value) {
+                e.preventDefault();
+                showFormAlert('Choose a category before submitting.');
+                if (radios[0]) radios[0].focus();
+                return;
+            }
+
+            const lat = parseFloat(latInput.value);
+            const lng = parseFloat(lngInput.value);
+            if (!isFinite(lat) || !isFinite(lng)) {
+                e.preventDefault();
+                showFormAlert('Set the location on the map or use your location before submitting.');
+                mapEl.focus();
+                return;
+            }
+
+            if (!addressInput.value.trim()) {
+                addressInput.value = lat.toFixed(5) + ', ' + lng.toFixed(5);
+            }
+
+            try { sessionStorage.setItem('js:reportSubmitted', '1'); } catch (err) { /* storage unavailable */ }
+
+            submitBtn.disabled = true;
+            const label = submitBtn.querySelector('span');
+            if (label) label.textContent = 'Submitting…';
+        });
+
+        // Sync restored selection (or clear classes if none).
+        selectCategory(select.value);
+        updateDraft();
+
+        window.addEventListener('resize', function () { map.invalidateSize(); });
+        window.setTimeout(function () { map.invalidateSize(); }, 200);
     });
 </script>
 }

@@ -1,10 +1,25 @@
 @model IEnumerable<JanSamadhan.Models.Complaint>
+@functions {
+    public static string AgeText(DateTime createdAt)
+    {
+        var created = DateTime.SpecifyKind(createdAt, DateTimeKind.Utc);
+        var span = DateTime.UtcNow - created;
+        if (span.TotalMinutes < 1) return "now";
+        if (span.TotalHours < 1) return $"{(int)span.TotalMinutes}m";
+        if (span.TotalDays < 1) return $"{(int)span.TotalHours}h";
+        if (span.TotalDays < 30) return $"{(int)span.TotalDays}d";
+        return $"{(int)(span.TotalDays / 30)}mo";
+    }
+}
 @{
     ViewData["Title"] = "My cases — JanSamadhan";
     var totalCount = ViewBag.TotalCount ?? Model.Count();
     var pendingCount = ViewBag.PendingCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Pending);
     var inProgressCount = ViewBag.InProgressCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.InProgress);
     var fixedCount = ViewBag.FixedCount ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Fixed);
+    var latest = Model.FirstOrDefault();
+    var latestId = latest?.ComplaintId;
+    var latestDept = latest?.Department?.Name ?? string.Empty;
 }
 
 <!-- Shared page header -->
@@ -20,6 +35,26 @@
         </a>
     </div>
 </header>
+
+<!-- Post-submit confirmation: revealed by the script when the intake sheet redirects here -->
+<section class="cases-confirm" id="reportConfirm" aria-labelledby="reportConfirmHeading" hidden>
+    <div class="cases-confirm__body">
+        <p class="cases-confirm__kicker">Report received</p>
+        <h2 class="cases-confirm__title" id="reportConfirmHeading">
+            Case <span class="cases-confirm__id" id="reportConfirmId">JS-0000</span> is on record
+        </h2>
+        <p class="cases-confirm__note"><span id="reportConfirmRoute">Category routing</span>. Updates appear in the case file as the crew works.</p>
+        <p class="cases-confirm__points">+10 civic points</p>
+    </div>
+    <div class="cases-confirm__actions">
+        <a href="/Complaint" id="reportConfirmTrack" class="btn btn--primary">
+            <span>Track this case</span>
+        </a>
+        <a href="/Complaint/Create" class="btn btn--secondary">
+            <span>Report another</span>
+        </a>
+    </div>
+</section>
 
 <!-- Ledger strip: totals at a glance -->
 <dl class="cases-ledger" aria-label="Case totals">
@@ -84,7 +119,7 @@
 else
 {
     <!-- Desktop presentation: record table -->
-    <div class="cases-table-wrap">
+    <div class="cases-table-wrap" data-latest-id="@latestId" data-latest-dept="@latestDept">
         <table class="table-record cases-table">
             <caption class="visually-hidden">Your reported cases</caption>
             <colgroup>
@@ -119,11 +154,11 @@ else
                     var department = string.IsNullOrWhiteSpace(c.Department?.Name) ? "Pending routing" : c.Department!.Name;
                     var detailsUrl = Url.Action("Details", new { id = c.ComplaintId });
                     var localCreated = c.CreatedAt.ToLocalTime();
-                    var ageDays = (int)Math.Floor((DateTime.Now - localCreated).TotalDays);
-                    var ageText = ageDays <= 0 ? "Today" : ageDays == 1 ? "1 day" : $"{ageDays} days";
+                    var ageText = AgeText(c.CreatedAt);
                     var searchData = $"{c.ComplaintId} JS-{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name} {stampText}".ToLowerInvariant();
 
                     <tr class="complaint-row case-row"
+                        data-id="@c.ComplaintId"
                         data-status="@statusKey"
                         data-search="@searchData">
                         <th scope="row" class="case-row__id-cell">
@@ -140,21 +175,10 @@ else
                             <span class="stamp stamp--@stampTone"><span class="stamp__word">@stampText</span></span>
                         </td>
                         <td class="case-row__age-cell">
-                            <time class="case-row__age" datetime="@c.CreatedAt.ToString("o")" title="@localCreated.ToString("MMM dd, yyyy")">@ageText</time>
+                            <time class="case-row__age" datetime="@c.CreatedAt.ToString("o")" title="@localCreated.ToString("MMM dd, yyyy HH:mm")">@ageText</time>
                         </td>
                         <td class="case-row__actions-cell">
                             <div class="case-row__actions">
-                                @if (!string.IsNullOrEmpty(c.PhotoPath))
-                                {
-                                    <a class="case-row__icon-link case-row__proof"
-                                       href="@c.PhotoPath"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       aria-label="View proof photo for JS-@c.ComplaintId"
-                                       title="View proof photo">
-                                        <i class="fas fa-image" aria-hidden="true"></i>
-                                    </a>
-                                }
                                 <a class="case-row__icon-link case-row__open"
                                    href="@detailsUrl"
                                    aria-label="Open case JS-@c.ComplaintId"
@@ -185,6 +209,7 @@ else
             var searchData = $"{c.ComplaintId} JS-{c.ComplaintId} {c.ProblemType} {c.Address} {c.Department?.Name} {stampText}".ToLowerInvariant();
 
             <a class="case-card-row complaint-card"
+               data-id="@c.ComplaintId"
                data-status="@statusKey"
                data-search="@searchData"
                href="@detailsUrl"
@@ -307,6 +332,34 @@ else
                 });
                 filterItems();
             });
+        }
+
+        // Confirmation after a successful intake submission
+        const confirmPanel = document.getElementById('reportConfirm');
+        if (confirmPanel) {
+            let submitted = false;
+            try { submitted = sessionStorage.getItem('js:reportSubmitted') === '1'; } catch (e) { submitted = false; }
+            if (submitted) {
+                try { sessionStorage.removeItem('js:reportSubmitted'); } catch (e) { /* storage unavailable */ }
+                const host = document.querySelector('[data-latest-id]');
+                const id = host ? host.getAttribute('data-latest-id') : '';
+                if (id) {
+                    const idLabel = document.getElementById('reportConfirmId');
+                    const trackLink = document.getElementById('reportConfirmTrack');
+                    if (idLabel) idLabel.textContent = 'JS-' + id;
+                    if (trackLink) trackLink.href = '/Complaint/Details/' + id;
+                    const routeEl = document.getElementById('reportConfirmRoute');
+                    if (routeEl) {
+                        const dept = host ? host.getAttribute('data-latest-dept') : '';
+                        routeEl.textContent = dept ? 'Routed to ' + dept : 'Category routing';
+                    }
+                    confirmPanel.hidden = false;
+                    const row = document.querySelector('.complaint-row[data-id="' + id + '"]');
+                    if (row) row.classList.add('is-selected');
+                    const card = document.querySelector('.complaint-card[data-id="' + id + '"]');
+                    if (card) card.classList.add('is-selected');
+                }
+            }
         }
     });
 </script>

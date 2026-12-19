@@ -1,536 +1,760 @@
 @model JanSamadhan.Models.Complaint
+@inject JanSamadhan.Data.ApplicationDbContext DbContext
+@using Microsoft.EntityFrameworkCore
+@using System.Globalization
+@using System.Security.Claims
+@using JanSamadhan.Models
 @{
-    ViewData["Title"] = $"Case #JS-{Model.ComplaintId} — JanSamadhan";
+    ViewData["Title"] = $"Case JS-{Model.ComplaintId} — JanSamadhan";
+
+    string FormatWhen(DateTime value) => value.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+
     var currentUserIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
     int.TryParse(currentUserIdClaim, out int currentUserId);
-    var isAdminOrStaff = User.IsInRole("Admin") || User.IsInRole("Technician") || User.IsInRole("DepartmentManager");
+    var currentEmail = User.FindFirstValue(ClaimTypes.Email);
+    var currentUser = await DbContext.Users.FirstOrDefaultAsync(u =>
+        u.UserId == currentUserId || (!string.IsNullOrEmpty(currentEmail) && u.Email == currentEmail));
+    if (currentUser != null) currentUserId = currentUser.UserId;
+
+    var isAdmin = User.IsInRole("Admin");
+    var isTechnician = User.IsInRole("Technician");
+    var isDepartment = User.IsInRole("DepartmentManager");
+    var isAdminOrStaff = isAdmin || isTechnician || isDepartment;
     var isMyComplaint = Model.UserId == currentUserId;
     var canComment = isMyComplaint || isAdminOrStaff;
 
-    // Lifecycle Step States
-    var isFixed = Model.Status == JanSamadhan.Models.ComplaintStatus.Fixed;
-    var isInProgress = Model.Status == JanSamadhan.Models.ComplaintStatus.InProgress;
-    var hasDept = Model.Department != null || Model.DepartmentId != null;
+    var isFixed = Model.Status == ComplaintStatus.Fixed;
+    var isInProgress = Model.Status == ComplaintStatus.InProgress;
+    var statusLabel = isFixed ? "Fixed" : isInProgress ? "In progress" : "Reported";
+    var statusTone = isFixed ? "fixed" : isInProgress ? "progress" : "reported";
 
-    var step2Complete = hasDept || isInProgress || isFixed;
-    var step2Active = !hasDept && !isInProgress && !isFixed;
-    var step3Complete = isFixed;
-    var step3Active = isInProgress;
-    var step4Complete = isFixed;
+    var citizenName = string.IsNullOrWhiteSpace(Model.User?.Name) ? "Anonymous citizen" : Model.User!.Name;
+    var departmentName = Model.Department?.Name;
+    var crewName = Model.AssignedToUser?.Name;
 
-    var statusKey = Model.Status.ToString().ToLower();
-    var statusClass = statusKey switch
+    var localCreated = Model.CreatedAt.ToLocalTime();
+    var localUpdated = (Model.UpdatedAt ?? Model.CreatedAt).ToLocalTime();
+
+    var step2Complete = Model.DepartmentId.HasValue || isInProgress || isFixed;
+
+    var assignments = await DbContext.ComplaintAssignments
+        .Include(a => a.Department)
+        .Include(a => a.AssignedToUser)
+        .Include(a => a.AssignedByUser)
+        .Where(a => a.ComplaintId == Model.ComplaintId)
+        .OrderBy(a => a.AssignedAt)
+        .ToListAsync();
+
+    IQueryable<Comment> commentQuery = DbContext.Comments
+        .Include(c => c.Attachments)
+        .Where(c => c.ComplaintId == Model.ComplaintId);
+    if (!isAdminOrStaff)
     {
-        "pending" => "status-pill--pending",
-        "inprogress" => "status-pill--inprogress",
-        "fixed" => "status-pill--fixed",
-        _ => "status-pill--pending"
+        commentQuery = commentQuery.Where(c => c.VisibleToUser);
+    }
+    var rawComments = await commentQuery.OrderBy(c => c.CreatedAt).ToListAsync();
+
+    var techPhotos = Model.TechnicianPhotos != null
+        ? Model.TechnicianPhotos.OrderBy(p => p.UploadedAt).ToList()
+        : new List<TechnicianPhoto>();
+
+    var hasCitizenPhoto = !string.IsNullOrEmpty(Model.PhotoPath);
+    var fixedPhotos = techPhotos.Where(p => string.Equals(p.PhotoType, "Fixed", StringComparison.OrdinalIgnoreCase)).ToList();
+    var progressPhotos = techPhotos.Where(p => !string.Equals(p.PhotoType, "Fixed", StringComparison.OrdinalIgnoreCase)).ToList();
+
+    var evidencePhotos = new List<(string Path, string Tag, string Tone, string Caption, string Alt)>();
+    if (hasCitizenPhoto && !string.IsNullOrEmpty(Model.PhotoPath))
+    {
+        evidencePhotos.Add((Model.PhotoPath!, "Before", "reported", $"Reported by {citizenName} · {FormatWhen(localCreated)}", "Reported problem photo"));
+    }
+    foreach (var p in fixedPhotos)
+    {
+        evidencePhotos.Add((p.PhotoPath, "After", "fixed", $"Resolved proof · {FormatWhen(p.UploadedAt.ToLocalTime())}", "Resolved proof photo"));
+    }
+    foreach (var p in progressPhotos)
+    {
+        evidencePhotos.Add((p.PhotoPath, "In progress", "progress", $"Field photo · {FormatWhen(p.UploadedAt.ToLocalTime())}", "In-progress field photo"));
+    }
+    var photoCount = evidencePhotos.Count;
+
+    string DisplayRole(string role) => role switch
+    {
+        "User" or "" => "Citizen",
+        "DepartmentManager" => "Department",
+        _ => role
     };
+
+    var timeline = new List<(DateTime At, string Label, string Actor, string Role, string? Note, ICollection<CommentAttachment>? Files)>();
+
+    var reportedPlace = string.IsNullOrWhiteSpace(Model.Address) ? "Location pinned on the map" : Model.Address;
+    timeline.Add((Model.CreatedAt, "Reported", citizenName, "Citizen", $"{Model.ProblemType} reported at {reportedPlace}", null));
+
+    foreach (var a in assignments)
+    {
+        var dept = a.Department?.Name ?? departmentName ?? "department";
+        if (a.AssignedToUser != null)
+        {
+            var note = $"{a.AssignedToUser.Name} assigned to {dept}" + (string.IsNullOrWhiteSpace(a.Note) ? string.Empty : $" · {a.Note}");
+            timeline.Add((a.AssignedAt, "Crew assigned", a.AssignedByUser?.Name ?? "Dispatch", DisplayRole(a.AssignedByUser?.Role ?? "Admin"), note, null));
+        }
+        else
+        {
+            var note = string.IsNullOrWhiteSpace(a.Note) || a.Note.StartsWith("Auto-assigned", StringComparison.OrdinalIgnoreCase)
+                ? "Category routing matched this report to the department."
+                : a.Note;
+            timeline.Add((a.AssignedAt, $"Routed to {dept}", "Category routing", "System", note, null));
+        }
+    }
+
+    foreach (var p in techPhotos)
+    {
+        var isFixedPhoto = string.Equals(p.PhotoType, "Fixed", StringComparison.OrdinalIgnoreCase);
+        timeline.Add((p.UploadedAt, "Proof uploaded", crewName ?? "Crew", "Technician", isFixedPhoto ? "Resolved proof photo" : "In-progress photo", null));
+    }
+
+    if (Model.Rating != null)
+    {
+        timeline.Add((Model.Rating.CreatedAt, $"Rated {Model.Rating.Score}/5", citizenName, "Citizen",
+            string.IsNullOrWhiteSpace(Model.Rating.Comment) ? null : Model.Rating.Comment, null));
+    }
+
+    foreach (var c in rawComments)
+    {
+        var isSystem = string.Equals(c.AuthorRole, "System", StringComparison.OrdinalIgnoreCase);
+        var isAutoAssignNote = isSystem
+            && c.Content.StartsWith("Complaint automatically assigned", StringComparison.OrdinalIgnoreCase);
+        if (isAutoAssignNote) continue;
+        timeline.Add((c.CreatedAt, isSystem ? "Update" : "Comment", c.AuthorName, DisplayRole(c.AuthorRole), c.Content, c.Attachments));
+    }
+
+    var orderedTimeline = timeline.OrderBy(e => e.At).ToList();
+
+    string RoleClass(string role) => role switch
+    {
+        "Admin" or "Department" => "case-role--staff",
+        "Technician" => "case-role--technician",
+        "System" => "case-role--system",
+        _ => "case-role--citizen"
+    };
+
+    var canUseTechActions = isTechnician
+        && (Model.AssignedToUserId == currentUserId
+            || (Model.AssignedToUserId == null && Model.DepartmentId.HasValue && currentUser?.DepartmentId == Model.DepartmentId));
+    var isAssignedToMe = Model.AssignedToUserId == currentUserId;
+    var hasProgressProof = progressPhotos.Count > 0;
+    var hasFixedProof = fixedPhotos.Count > 0;
+    var techProofCount = (hasProgressProof ? 1 : 0) + (hasFixedProof ? 1 : 0);
+    var canMarkFixed = canUseTechActions && isAssignedToMe && hasProgressProof && hasFixedProof && !isFixed;
+    var techProofReason = isFixed
+        ? "Resolution already recorded."
+        : !isAssignedToMe
+            ? "Upload the in-progress photo to claim this case, then upload the resolved photo."
+            : !hasProgressProof
+                ? "Upload the in-progress photo first."
+                : !hasFixedProof
+                    ? "Upload the resolved photo to enable Mark fixed."
+                    : "Both proof photos are on record.";
+
+    var adminDetailsUrl = $"/Admin/Details/{Model.ComplaintId}";
+    var techDetailsUrl = $"/Technician/Details/{Model.ComplaintId}";
+
+    string primaryHref = "#replyForm";
+    string primaryLabel = "Add a comment";
+    if (isAdmin)
+    {
+        primaryHref = adminDetailsUrl;
+        primaryLabel = "Assign crew";
+    }
+    else if (isDepartment)
+    {
+        primaryHref = "/Department";
+        primaryLabel = "Assign crew";
+    }
+    else if (isTechnician)
+    {
+        if (canUseTechActions)
+        {
+            primaryHref = techDetailsUrl;
+            primaryLabel = "Upload proof";
+        }
+        else
+        {
+            primaryHref = "/Technician/Dashboard";
+            primaryLabel = "Field dashboard";
+        }
+    }
+    else if (isMyComplaint)
+    {
+        if (isFixed && Model.Rating == null)
+        {
+            primaryHref = "#rating";
+            primaryLabel = "Rate";
+        }
+        else
+        {
+            primaryHref = "#replyForm";
+            primaryLabel = "Add a comment";
+        }
+    }
+    else
+    {
+        primaryHref = "/Complaint";
+        primaryLabel = "Back to my cases";
+    }
+
+    var secondaryActions = new List<(string Label, string Href)>();
+    if (isAdmin)
+    {
+        secondaryActions.Add(("Update status", adminDetailsUrl));
+        secondaryActions.Add(("All cases", "/Admin"));
+    }
+    else if (isDepartment)
+    {
+        secondaryActions.Add(("Update status", "/Department"));
+        secondaryActions.Add(("Department queue", "/Department"));
+    }
+    else if (isTechnician)
+    {
+        secondaryActions.Add(("Field dashboard", "/Technician/Dashboard"));
+    }
+    else if (isMyComplaint)
+    {
+        if (isFixed && Model.Rating == null)
+        {
+            secondaryActions.Add(("Add a comment", "#replyForm"));
+        }
+        secondaryActions.Add(("Report another", "/Complaint/Create"));
+        secondaryActions.Add(("Back to my cases", "/Complaint"));
+    }
+    else
+    {
+        secondaryActions.Add(("Back to my cases", "/Complaint"));
+    }
 }
 
-<!-- Page Header & Breadcrumbs -->
-<div class="details-page-header">
-    <div>
-        <nav class="details-breadcrumbs" aria-label="Breadcrumb">
-            <a href="/Complaint"><i class="fas fa-clipboard-list me-1" aria-hidden="true"></i>My Complaints</a>
-            <span aria-hidden="true">/</span>
-            <span class="text-dark fw-semibold" aria-current="page">Case #JS-@Model.ComplaintId</span>
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin-details.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/complaint-details.css" asp-append-version="true" />
+}
+
+<article class="case-file">
+    <header class="case-file__header">
+        <nav class="case-breadcrumb" aria-label="Breadcrumb">
+            @if (isAdmin)
+            {
+                <a href="/Admin">Command centre</a>
+            }
+            else if (isDepartment)
+            {
+                <a href="/Department">Department queue</a>
+            }
+            else if (isTechnician)
+            {
+                <a href="/Technician/Dashboard">Field dashboard</a>
+            }
+            else
+            {
+                <a href="/Complaint">My cases</a>
+            }
+            <span class="case-breadcrumb__sep" aria-hidden="true">/</span>
+            <span aria-current="page">JS-@Model.ComplaintId</span>
         </nav>
-        <div class="details-title-row">
-            <h1 class="details-title">Case #JS-@Model.ComplaintId</h1>
-            <span class="status-pill @statusClass fs-6">
-                @(Model.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : Model.Status.ToString())
-            </span>
-        </div>
-    </div>
-    <div>
-        <a href="/Complaint" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-            <i class="fas fa-arrow-left me-1" aria-hidden="true"></i> Back to Complaints
-        </a>
-    </div>
-</div>
 
-<!-- 1. 4-Stage Horizontal Progress Tracker -->
-<section class="stepper-card" aria-label="Resolution Lifecycle Progress">
-    <div class="stepper-track">
-        <!-- Step 1: Reported -->
-        <div class="stepper-step is-complete">
-            <div class="stepper-node" aria-hidden="true">
-                <i class="fas fa-check"></i>
-            </div>
-            <span class="stepper-label">1. Reported</span>
-            <span class="stepper-sublabel">@Model.CreatedAt.ToLocalTime().ToString("MMM dd")</span>
+        <p class="case-file__kicker">Case file · Recorded @FormatWhen(localCreated)</p>
+        <div class="case-file__title-row">
+            <span class="case-file__id">JS-@Model.ComplaintId</span>
+            <span class="stamp stamp--@statusTone">@statusLabel</span>
         </div>
+        <h1 class="case-file__title">@Model.ProblemType</h1>
+        <p class="case-file__meta">
+            <span>@(departmentName ?? "Awaiting triage")</span>
+            <span aria-hidden="true">·</span>
+            <span>Reported @FormatWhen(localCreated)</span>
+            @if (!string.IsNullOrWhiteSpace(Model.Address))
+            {
+                <span aria-hidden="true">·</span>
+                <span>@Model.Address</span>
+            }
+        </p>
+    </header>
 
-        <!-- Step 2: Department Routed -->
-        <div class="stepper-step @(step2Complete ? "is-complete" : (step2Active ? "is-active" : ""))">
-            <div class="stepper-node" aria-hidden="true">
+    <ol class="case-stepper" aria-label="Resolution lifecycle">
+        <li class="case-step is-complete">
+            <span class="case-step__node" aria-hidden="true"><i class="fas fa-check"></i></span>
+            <span class="case-step__label">Reported</span>
+            <span class="case-step__sub">@localCreated.ToString("d MMM", CultureInfo.InvariantCulture)</span>
+        </li>
+        <li class="case-step @(step2Complete ? "is-complete" : "is-active")">
+            <span class="case-step__node" aria-hidden="true">
                 @if (step2Complete)
                 {
                     <i class="fas fa-check"></i>
-                }
-                else if (step2Active)
-                {
-                    <i class="fas fa-route"></i>
                 }
                 else
                 {
                     <span>2</span>
                 }
-            </div>
-            <span class="stepper-label">2. Routed</span>
-            <span class="stepper-sublabel">@(Model.Department?.Name ?? "Triage")</span>
-        </div>
-
-        <!-- Step 3: Technician Dispatched & In Progress -->
-        <div class="stepper-step @(step3Complete ? "is-complete" : (step3Active ? "is-active" : ""))">
-            <div class="stepper-node" aria-hidden="true">
-                @if (step3Complete)
+            </span>
+            <span class="case-step__label">Routed</span>
+            <span class="case-step__sub">@(departmentName ?? "Awaiting triage")</span>
+        </li>
+        <li class="case-step @(isFixed ? "is-complete" : (isInProgress ? "is-active" : ""))">
+            <span class="case-step__node" aria-hidden="true">
+                @if (isFixed)
                 {
                     <i class="fas fa-check"></i>
-                }
-                else if (step3Active)
-                {
-                    <i class="fas fa-tools"></i>
                 }
                 else
                 {
                     <span>3</span>
                 }
-            </div>
-            <span class="stepper-label">3. In Progress</span>
-            <span class="stepper-sublabel">Field Repair</span>
-        </div>
-
-        <!-- Step 4: Resolved & Verified -->
-        <div class="stepper-step @(step4Complete ? "is-complete" : "")">
-            <div class="stepper-node" aria-hidden="true">
-                @if (step4Complete)
+            </span>
+            <span class="case-step__label">In field</span>
+            <span class="case-step__sub">@(crewName ?? "Not assigned")</span>
+        </li>
+        <li class="case-step @(isFixed ? "is-complete" : "")">
+            <span class="case-step__node" aria-hidden="true">
+                @if (isFixed)
                 {
-                    <i class="fas fa-circle-check"></i>
+                    <i class="fas fa-check"></i>
                 }
                 else
                 {
                     <span>4</span>
                 }
-            </div>
-            <span class="stepper-label">4. Resolved</span>
-            <span class="stepper-sublabel">Verified</span>
-        </div>
-    </div>
-</section>
+            </span>
+            <span class="case-step__label">Resolved</span>
+            <span class="case-step__sub">@(isFixed ? "Verified fixed" : "Pending")</span>
+        </li>
+    </ol>
 
-<!-- 2-Column Content Layout -->
-<div class="details-grid">
-    <!-- Left Column (Case Details & Discussion Timeline) -->
-    <div class="details-col-main">
-        <!-- Grievance Overview Card -->
-        <div class="details-card">
-            <div class="details-card__header">
-                <h2 class="details-card__title">
-                    <i class="fas fa-circle-info text-primary" aria-hidden="true"></i>
-                    <span>Grievance Details</span>
-                </h2>
-                <span class="category-pill">@Model.ProblemType</span>
-            </div>
-            <div class="details-card__body">
-                <div class="overview-grid">
-                    <div class="overview-field">
-                        <span class="overview-field__label">Location / Address</span>
-                        <p class="overview-field__val">
-                            <i class="fas fa-map-pin text-primary me-1" aria-hidden="true"></i>
-                            @(string.IsNullOrWhiteSpace(Model.Address) ? "Coordinates pinned on GIS map" : Model.Address)
-                        </p>
-                        <a href="https://www.google.com/maps/search/?api=1&query=@Model.Latitude,@Model.Longitude" 
-                           target="_blank" 
-                           rel="noopener noreferrer" 
-                           class="small text-primary text-decoration-none mt-1">
-                            <i class="fas fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Open in Google Maps (@Model.Latitude.ToString("F4"), @Model.Longitude.ToString("F4"))
-                        </a>
+    <div class="case-layout">
+        <div class="case-main">
+            <!-- Record -->
+            <section class="case-sheet" aria-labelledby="recordHeading">
+                <div class="case-sheet__head">
+                    <div>
+                        <p class="case-kicker">Record</p>
+                        <h2 class="case-sheet__title" id="recordHeading">Case details</h2>
                     </div>
-
-                    <div class="overview-field">
-                        <span class="overview-field__label">Reported By</span>
-                        <p class="overview-field__val">@Model.User?.Name</p>
-                        <span class="small text-muted">@Model.CreatedAt.ToLocalTime().ToString("f")</span>
-                    </div>
-
-                    <div class="overview-field">
-                        <span class="overview-field__label">Assigned Department</span>
-                        <p class="overview-field__val text-primary fw-bold">
-                            <i class="fas fa-building me-1" aria-hidden="true"></i>
-                            @(Model.Department?.Name ?? "Pending Assignment")
-                        </p>
-                    </div>
-
-                    <div class="overview-field">
-                        <span class="overview-field__label">Field Technician</span>
-                        <p class="overview-field__val">
-                            <i class="fas fa-user-gear me-1" aria-hidden="true"></i>
-                            @(Model.AssignedToUser?.Name ?? "Pending Dispatch")
-                        </p>
-                    </div>
+                    <span class="case-sheet__meta">Updated @FormatWhen(localUpdated)</span>
                 </div>
 
-                @if (!string.IsNullOrWhiteSpace(Model.Description))
-                {
-                    <div class="mt-4 pt-3 border-top">
-                        <span class="overview-field__label">Citizen Context Description</span>
-                        <p class="overview-field__val mt-1">@Model.Description</p>
+                <dl class="case-facts">
+                    <div class="case-fact">
+                        <dt>Category</dt>
+                        <dd>@Model.ProblemType</dd>
                     </div>
-                }
-
-                @if (!string.IsNullOrEmpty(Model.PhotoPath))
-                {
-                    <div class="evidence-photo-box">
-                        <span class="overview-field__label">Reported Photo Evidence</span>
-                        <div>
-                            <a href="@Model.PhotoPath" target="_blank" rel="noopener noreferrer">
-                                <img src="@Model.PhotoPath" alt="Original complaint photo evidence" class="evidence-photo-thumb" />
+                    <div class="case-fact">
+                        <dt>Department</dt>
+                        <dd>@(departmentName ?? "Awaiting triage")</dd>
+                    </div>
+                    <div class="case-fact">
+                        <dt>Crew</dt>
+                        <dd>@(crewName ?? "Not assigned")</dd>
+                    </div>
+                    <div class="case-fact">
+                        <dt>Reported</dt>
+                        <dd><time datetime="@Model.CreatedAt.ToString("o")" title="@FormatWhen(localCreated)">@FormatWhen(localCreated)</time></dd>
+                    </div>
+                    <div class="case-fact case-fact--wide">
+                        <dt>Location</dt>
+                        <dd>
+                            @if (string.IsNullOrWhiteSpace(Model.Address))
+                            {
+                                <span>Pinned on the map · @Model.Latitude.ToString("F5", CultureInfo.InvariantCulture), @Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)</span>
+                            }
+                            else
+                            {
+                                <span>@Model.Address</span>
+                                <span class="case-coords">@Model.Latitude.ToString("F5", CultureInfo.InvariantCulture), @Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)</span>
+                            }
+                            <a class="case-map__link"
+                               href="https://maps.google.com/?q=@Model.Latitude.ToString("F5", CultureInfo.InvariantCulture),@Model.Longitude.ToString("F5", CultureInfo.InvariantCulture)"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                <span>Open in Maps</span>
+                                <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
                             </a>
-                        </div>
+                        </dd>
                     </div>
-                }
-            </div>
-        </div>
+                </dl>
 
-        <!-- 2. Chat-Style Comments & Discussion Stream -->
-        <div class="details-card">
-            <div class="details-card__header">
-                <h2 class="details-card__title">
-                    <i class="fas fa-comments text-primary" aria-hidden="true"></i>
-                    <span>Case Timeline & Updates</span>
-                </h2>
-                <span class="badge bg-light text-muted border" id="commentCountBadge">0 updates</span>
-            </div>
-            <div class="details-card__body">
-                @if (canComment)
-                {
-                    <div class="comment-form-box">
-                        <form id="commentForm" enctype="multipart/form-data">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" id="complaintId" value="@Model.ComplaintId" />
-                            <textarea class="comment-textarea" 
-                                      id="commentContent" 
-                                      rows="3" 
-                                      placeholder="Leave an official update, question, or verification note..." 
-                                      maxlength="1000" 
-                                      required></textarea>
-
-                            <div class="comment-form-actions">
-                                <input type="file" 
-                                       class="form-control form-control-sm" 
-                                       id="commentAttachments" 
-                                       multiple 
-                                       accept="image/*,.pdf" 
-                                       style="max-width: 260px;" />
-
-                                <button type="submit" class="dashboard-action-btn" id="btnPostComment">
-                                    <i class="fas fa-paper-plane" aria-hidden="true"></i>
-                                    <span>Post Update</span>
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                }
-
-                <div class="comments-stream" id="commentsList" aria-live="polite">
-                    <div class="text-center py-4 text-muted small">
-                        <i class="fas fa-circle-notch fa-spin me-2" aria-hidden="true"></i>Loading case timeline...
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right Column (Proofs & Rating Feedback) -->
-    <div class="details-col-side">
-        <!-- Technician Photo Proofs -->
-        @if (Model.TechnicianPhotos != null && Model.TechnicianPhotos.Any())
-        {
-            <div class="details-card">
-                <div class="details-card__header">
-                    <h2 class="details-card__title">
-                        <i class="fas fa-camera text-primary" aria-hidden="true"></i>
-                        <span>Technician Proof of Work</span>
-                    </h2>
-                </div>
-                <div class="details-card__body">
-                    @foreach (var photo in Model.TechnicianPhotos.OrderBy(p => p.UploadedAt))
-                    {
-                        var isFixedPhoto = photo.PhotoType != "WorkInProgress";
-                        <div class="mb-4 pb-3 border-bottom">
-                            <span class="status-pill @(isFixedPhoto ? "status-pill--fixed" : "status-pill--inprogress") mb-2">
-                                @(isFixedPhoto ? "Verified Resolution Proof" : "Work In Progress")
-                            </span>
-                            <a href="@photo.PhotoPath" target="_blank" rel="noopener noreferrer">
-                                <img src="@photo.PhotoPath" class="img-fluid rounded-3 border d-block my-2 shadow-xs" style="max-height: 180px; width: 100%; object-fit: cover;" alt="@photo.PhotoType Photo Proof" />
-                            </a>
-                            <small class="text-muted d-block">
-                                <i class="fas fa-clock me-1" aria-hidden="true"></i>Uploaded: @photo.UploadedAt.ToLocalTime().ToString("MMM dd, h:mm tt")
-                            </small>
-                        </div>
-                    }
-                </div>
-            </div>
-        }
-
-        <!-- 3. Polished Star Rating Component -->
-        @if (Model.Status == JanSamadhan.Models.ComplaintStatus.Fixed && Model.Rating == null && isMyComplaint)
-        {
-            <div class="details-card" style="border-color: var(--status-inprogress-border); background: var(--color-surface);">
-                <div class="details-card__header" style="background: var(--status-inprogress-bg);">
-                    <h2 class="details-card__title" style="color: var(--status-inprogress-strong);">
-                        <i class="fas fa-star" aria-hidden="true"></i>
-                        <span>Rate Resolution Quality</span>
-                    </h2>
-                </div>
-                <div class="details-card__body">
-                    <p class="text-muted small mb-3">
-                        Your grievance has been marked as <strong>Fixed</strong>! How satisfied are you with the municipal repair?
+                <div class="case-description">
+                    <p class="case-kicker">Description</p>
+                    <p class="case-description__text">
+                        @(string.IsNullOrWhiteSpace(Model.Description) ? "No description was provided with this report." : Model.Description)
                     </p>
+                </div>
+            </section>
 
-                    <!-- Interactive SVG Star Rating -->
-                    <div class="rating-interactive" id="starRatingContainer" role="radiogroup" aria-label="Rate from 1 to 5 stars">
-                        @for (int i = 1; i <= 5; i++)
+            <!-- Evidence -->
+            <section class="case-sheet" aria-labelledby="evidenceHeading">
+                <div class="case-sheet__head">
+                    <div>
+                        <p class="case-kicker">Evidence</p>
+                        <h2 class="case-sheet__title" id="evidenceHeading">Photographs</h2>
+                    </div>
+                    <span class="case-sheet__meta">@photoCount @(photoCount == 1 ? "photo" : "photos") on record</span>
+                </div>
+
+                @if (photoCount == 0)
+                {
+                    <p class="case-empty">No photos on this record yet.</p>
+                }
+                else
+                {
+                    <div class="case-gallery case-gallery--evidence @(photoCount == 1 ? "case-gallery--single" : "")">
+                        @foreach (var photo in evidencePhotos)
                         {
-                            <button type="button" 
-                                    class="rating-star-btn" 
-                                    data-rating="@i" 
-                                    role="radio" 
-                                    aria-checked="false" 
-                                    aria-label="@i star@(i > 1 ? "s" : "")">
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-                                </svg>
-                            </button>
+                            <figure class="case-evidence">
+                                <button type="button"
+                                        class="case-photo"
+                                        onclick="openLightbox(@System.Text.Json.JsonSerializer.Serialize(photo.Path), @System.Text.Json.JsonSerializer.Serialize(photo.Tag + " — " + photo.Caption))"
+                                        aria-label="Inspect @photo.Alt">
+                                    <span class="case-photo__tag case-photo__tag--@photo.Tone">@photo.Tag</span>
+                                    <img src="@photo.Path" alt="@photo.Alt" loading="lazy" />
+                                    <span class="case-photo__zoom" aria-hidden="true"><i class="fas fa-magnifying-glass-plus"></i></span>
+                                </button>
+                                <figcaption class="case-evidence__caption">@photo.Caption</figcaption>
+                            </figure>
                         }
                     </div>
-                    <div class="text-center small text-muted mb-3" id="ratingLabel">Click stars to select rating</div>
+                }
+            </section>
 
-                    <div class="mb-3">
-                        <label class="form-field-label" for="ratingComment">Citizen Feedback (Optional)</label>
-                        <textarea class="form-field-textarea" id="ratingComment" rows="2" placeholder="Share your experience with the technician's work..."></textarea>
+            <!-- Timeline + comments + reply -->
+            <section class="case-sheet" id="timeline" aria-labelledby="timelineHeading">
+                <div class="case-sheet__head">
+                    <div>
+                        <p class="case-kicker">Record</p>
+                        <h2 class="case-sheet__title" id="timelineHeading">Timeline</h2>
                     </div>
+                    <span class="case-sheet__meta">@orderedTimeline.Count @(orderedTimeline.Count == 1 ? "entry" : "entries")</span>
+                </div>
 
-                    <button type="button" class="dashboard-action-btn w-100 justify-content-center" id="btnSubmitRating">
-                        <i class="fas fa-award me-1" aria-hidden="true"></i>
-                        <span>Submit Feedback (+5 Civic Pts)</span>
-                    </button>
-                </div>
-            </div>
-        }
-        else if (Model.Rating != null)
-        {
-            <div class="details-card">
-                <div class="details-card__header">
-                    <h2 class="details-card__title">
-                        <i class="fas fa-star text-warning" aria-hidden="true"></i>
-                        <span>Citizen Rating Record</span>
-                    </h2>
-                </div>
-                <div class="details-card__body">
-                    <div class="d-flex align-items-center gap-2 mb-2">
-                        <div class="rating-static-stars" aria-label="Rated @Model.Rating.Score out of 5">
-                            @for (int i = 1; i <= 5; i++)
-                            {
-                                var isFilled = i <= Model.Rating.Score;
-                                <svg viewBox="0 0 24 24" class="@(isFilled ? "" : "is-empty")" aria-hidden="true">
-                                    <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" />
-                                </svg>
-                            }
+                @if (orderedTimeline.Count == 0)
+                {
+                    <p class="case-empty">No events on this record yet.</p>
+                }
+                else
+                {
+                    <ol class="case-timeline" aria-label="Case events">
+                        @foreach (var ev in orderedTimeline)
+                        {
+                            <li class="case-timeline__entry">
+                                <div class="case-timeline__head">
+                                    <span class="case-timeline__label">@ev.Label</span>
+                                    <span class="case-role @RoleClass(ev.Role)">@ev.Role</span>
+                                </div>
+                                <p class="case-timeline__byline">
+                                    <span>@ev.Actor</span>
+                                    <span aria-hidden="true">·</span>
+                                    <time datetime="@ev.At.ToString("o")" title="@FormatWhen(ev.At.ToLocalTime())">@FormatWhen(ev.At.ToLocalTime())</time>
+                                </p>
+                                @if (!string.IsNullOrWhiteSpace(ev.Note))
+                                {
+                                    <p class="case-timeline__text">@ev.Note</p>
+                                }
+                                @if (ev.Files != null && ev.Files.Count > 0)
+                                {
+                                    <div class="case-timeline__attachments">
+                                        @foreach (var att in ev.Files)
+                                        {
+                                            var isImg = att.ContentType != null && att.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+                                            <a class="case-attachment" href="@att.FilePath" target="_blank" rel="noopener noreferrer">
+                                                <i class="fas @(isImg ? "fa-image" : "fa-file-pdf")" aria-hidden="true"></i>
+                                                <span>@(string.IsNullOrWhiteSpace(att.FileName) ? (isImg ? "Photo" : "Document") : att.FileName)</span>
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+
+                @if (canComment)
+                {
+                    <form id="replyForm" class="case-note-form case-file__reply" enctype="multipart/form-data">
+                        <input type="hidden" id="complaintId" value="@Model.ComplaintId" />
+                        <div class="field">
+                            <label for="replyContent">Add a comment</label>
+                            <textarea id="replyContent" rows="3" maxlength="1000" required placeholder="Ask a question or add context for the crew..."></textarea>
                         </div>
-                        <strong class="text-dark">@Model.Rating.Score / 5</strong>
-                    </div>
+                        <div class="case-note-form__row">
+                            @if (isAdminOrStaff)
+                            {
+                                <div class="case-check">
+                                    <input type="checkbox" id="visibleToUser" checked />
+                                    <label for="visibleToUser">Visible to citizen</label>
+                                    <p class="case-check__hint">Uncheck to keep this as an internal staff note.</p>
+                                </div>
+                            }
+                            <div class="field case-note-form__files">
+                                <label for="replyAttachments">Attach photos or PDF <span class="case-opt">Optional</span></label>
+                                <input type="file" id="replyAttachments" multiple accept="image/*,.pdf" />
+                            </div>
+                        </div>
+                        <div class="case-note-form__actions">
+                            <button type="submit" class="btn btn--primary" id="btnPostComment">
+                                <span>Post comment</span>
+                            </button>
+                        </div>
+                    </form>
+                }
+            </section>
+        </div>
 
-                    @if (!string.IsNullOrEmpty(Model.Rating.Comment))
+        <aside class="case-side" aria-label="Case actions and feedback">
+            <section class="case-sheet" aria-labelledby="actionsHeading">
+                <div class="case-sheet__head">
+                    <div>
+                        <p class="case-kicker">Actions</p>
+                        <h2 class="case-sheet__title" id="actionsHeading">What you can do</h2>
+                    </div>
+                </div>
+
+                <div class="case-btn-row">
+                    @if (isTechnician && canUseTechActions)
                     {
-                        <p class="text-muted small mb-0 fst-italic">"@Model.Rating.Comment"</p>
+                        <a class="btn btn--primary case-btn-row__btn" href="@techDetailsUrl">Upload proof</a>
+                        <button type="button" class="btn btn--secondary case-btn-row__btn" data-mark-fixed disabled="@(!canMarkFixed)" aria-describedby="techProofReason">Mark fixed</button>
+                    }
+                    else
+                    {
+                        <a class="btn btn--primary case-btn-row__btn" href="@primaryHref">@primaryLabel</a>
+                    }
+                    @foreach (var action in secondaryActions)
+                    {
+                        <a class="btn btn--secondary case-btn-row__btn" href="@action.Href">@action.Label</a>
                     }
                 </div>
-            </div>
+
+                @if (isTechnician && canUseTechActions)
+                {
+                    <p class="case-action-note" id="techProofReason">
+                        @techProofCount of 2 proof photos on record. @techProofReason
+                    </p>
+                }
+            </section>
+
+            @if (isMyComplaint && isFixed)
+            {
+                <section class="case-sheet" id="rating" aria-labelledby="ratingHeading">
+                    <div class="case-sheet__head">
+                        <div>
+                            <p class="case-kicker">Feedback</p>
+                            <h2 class="case-sheet__title" id="ratingHeading">Rate the resolution</h2>
+                        </div>
+                        @if (Model.Rating != null)
+                        {
+                            <span class="case-sheet__meta">@Model.Rating.CreatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
+                        }
+                    </div>
+
+                    @if (Model.Rating != null)
+                    {
+                        var score = Model.Rating.Score;
+                        <p class="case-rating__rated">Rated @score/5</p>
+                        <span class="case-stars case-stars--static" aria-label="Rated @score out of 5">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                <span class="case-star-static @(i <= score ? "is-filled" : "")" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z" /></svg>
+                                </span>
+                            }
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(Model.Rating.Comment))
+                        {
+                            <blockquote class="case-rating__quote">@Model.Rating.Comment</blockquote>
+                        }
+                    }
+                    else
+                    {
+                        <p class="case-rating__note">The crew marked this case fixed. Tell us how the repair looks.</p>
+                        <div class="case-stars" id="ratingStars" role="radiogroup" aria-label="Rate the resolution from 1 to 5">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                <button type="button"
+                                        class="case-star"
+                                        role="radio"
+                                        aria-checked="false"
+                                        aria-label="@(i == 1 ? "1 star" : $"{i} stars")"
+                                        data-score="@i"
+                                        tabindex="@(i == 1 ? "0" : "-1")">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z" /></svg>
+                                </button>
+                            }
+                        </div>
+                        <p class="case-rating__label" id="ratingLabel" aria-live="polite">Select a rating</p>
+                        <div class="field">
+                            <label for="ratingComment">Comment <span class="case-opt">Optional</span></label>
+                            <textarea id="ratingComment" rows="2" maxlength="1000" placeholder="Anything the department should know?"></textarea>
+                        </div>
+                        <button type="button" class="btn btn--primary case-submit" id="btnSubmitRating">
+                            <span>Submit rating</span>
+                        </button>
+                    }
+                </section>
+            }
+        </aside>
+    </div>
+</article>
+
+<!-- Mobile sticky action bar -->
+<div class="case-bar" id="caseBar" role="region" aria-label="Case actions">
+    <a class="btn btn--primary case-bar__primary" href="@primaryHref">@primaryLabel</a>
+    <button type="button" class="case-bar__more" id="caseBarMore" aria-expanded="false" aria-controls="caseBarMenu">
+        <span>More</span>
+        <i class="fas fa-chevron-up" aria-hidden="true"></i>
+    </button>
+    <div class="case-bar__menu" id="caseBarMenu" hidden>
+        @if (isTechnician && canUseTechActions)
+        {
+            <button type="button" class="case-bar__item" data-mark-fixed disabled="@(!canMarkFixed)">Mark fixed</button>
+            <p class="case-bar__note">@techProofCount of 2 proof photos. @techProofReason</p>
+        }
+        @foreach (var action in secondaryActions)
+        {
+            <a class="case-bar__item" href="@action.Href">@action.Label</a>
         }
     </div>
 </div>
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/complaint-details.css" asp-append-version="true" />
-}
+<dialog id="caseLightbox" class="case-lightbox" aria-labelledby="caseLightboxTitle">
+    <div class="case-lightbox__head">
+        <h2 class="case-lightbox__title" id="caseLightboxTitle">Photo</h2>
+        <button type="button" class="case-lightbox__close" data-lightbox-close aria-label="Close photo">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="case-lightbox__body">
+        <img id="caseLightboxImg" src="" alt="Full-resolution evidence" />
+    </div>
+    <div class="case-lightbox__foot">
+        <a id="caseLightboxLink" href="#" target="_blank" rel="noopener noreferrer">
+            <span>Open original</span>
+            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+    </div>
+</dialog>
 
 @section Scripts {
 <script>
+    function openLightbox(url, title) {
+        if (!url) return;
+        const dialog = document.getElementById('caseLightbox');
+        const img = document.getElementById('caseLightboxImg');
+        const link = document.getElementById('caseLightboxLink');
+        const heading = document.getElementById('caseLightboxTitle');
+        if (!dialog || typeof dialog.showModal !== 'function') {
+            window.open(url, '_blank', 'noopener');
+            return;
+        }
+        img.src = url;
+        img.alt = title || 'Full-resolution evidence';
+        link.href = url;
+        heading.textContent = title || 'Photo';
+        dialog.showModal();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         const complaintId = @Model.ComplaintId;
-        let selectedScore = 0;
 
-        // Load Comments Stream
-        loadComments();
-
-        // 3. Interactive Star Rating Physics
-        const starBtns = document.querySelectorAll('.rating-star-btn');
-        const ratingLabel = document.getElementById('ratingLabel');
-        const ratingDescriptions = [
-            '1 star — Poor resolution',
-            '2 stars — Below expectations',
-            '3 stars — Satisfactory repair',
-            '4 stars — Very good resolution',
-            '5 stars — Excellent & speedy service!'
-        ];
-
-        starBtns.forEach(btn => {
-            btn.addEventListener('mouseenter', function () {
-                const hoverRating = parseInt(this.getAttribute('data-rating'));
-                highlightStars(hoverRating);
-                if (ratingLabel) ratingLabel.textContent = ratingDescriptions[hoverRating - 1];
+        // Lightbox close handling
+        const lightbox = document.getElementById('caseLightbox');
+        if (lightbox) {
+            const closeBtn = lightbox.querySelector('[data-lightbox-close]');
+            if (closeBtn) closeBtn.addEventListener('click', function () { lightbox.close(); });
+            lightbox.addEventListener('click', function (e) {
+                if (e.target === lightbox) lightbox.close();
             });
+        }
 
+        // Mobile More menu
+        const moreBtn = document.getElementById('caseBarMore');
+        const barMenu = document.getElementById('caseBarMenu');
+        if (moreBtn && barMenu) {
+            function closeMenu(returnFocus) {
+                if (barMenu.hidden) return;
+                barMenu.hidden = true;
+                moreBtn.setAttribute('aria-expanded', 'false');
+                if (returnFocus) moreBtn.focus();
+            }
+            moreBtn.addEventListener('click', function () {
+                const opening = barMenu.hidden;
+                barMenu.hidden = !opening;
+                moreBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+                if (opening) {
+                    const first = barMenu.querySelector('a, button:not([disabled])');
+                    if (first) first.focus();
+                }
+            });
+            document.addEventListener('click', function (e) {
+                if (!barMenu.hidden && !barMenu.contains(e.target) && e.target !== moreBtn && !moreBtn.contains(e.target)) {
+                    closeMenu(false);
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !barMenu.hidden) {
+                    closeMenu(true);
+                }
+            });
+        }
+
+        // Technician proof gate: Mark fixed posts only when enabled.
+        document.querySelectorAll('[data-mark-fixed]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                selectedScore = parseInt(this.getAttribute('data-rating'));
-                starBtns.forEach(b => {
-                    const r = parseInt(b.getAttribute('data-rating'));
-                    b.setAttribute('aria-checked', r === selectedScore ? 'true' : 'false');
-                });
-                highlightStars(selectedScore);
-                if (ratingLabel) ratingLabel.textContent = ratingDescriptions[selectedScore - 1];
+                if (btn.disabled) return;
+                const originalText = btn.textContent;
+                document.querySelectorAll('[data-mark-fixed]').forEach(function (b) { b.disabled = true; });
+                btn.textContent = 'Marking fixed…';
+                $.post('/Technician/MarkAsFixed', { complaintId: complaintId })
+                    .done(function (res) {
+                        if (res && res.success) {
+                            if (window.showToast) window.showToast(res.message || 'Complaint marked as fixed.', 'success');
+                            window.setTimeout(function () { window.location.reload(); }, 300);
+                        } else {
+                            document.querySelectorAll('[data-mark-fixed]').forEach(function (b) { b.disabled = false; });
+                            btn.textContent = originalText;
+                            if (window.showToast) window.showToast((res && res.message) || 'Could not mark this case fixed.', 'error');
+                        }
+                    })
+                    .fail(function () {
+                        document.querySelectorAll('[data-mark-fixed]').forEach(function (b) { b.disabled = false; });
+                        btn.textContent = originalText;
+                        if (window.showToast) window.showToast('Could not mark this case fixed. Try again.', 'error');
+                    });
             });
         });
 
-        const starContainer = document.getElementById('starRatingContainer');
-        if (starContainer) {
-            starContainer.addEventListener('mouseleave', function () {
-                highlightStars(selectedScore);
-                if (ratingLabel) {
-                    ratingLabel.textContent = selectedScore > 0 ? ratingDescriptions[selectedScore - 1] : 'Click stars to select rating';
-                }
-            });
-        }
-
-        function highlightStars(score) {
-            starBtns.forEach(btn => {
-                const r = parseInt(btn.getAttribute('data-rating'));
-                if (r <= score) {
-                    btn.classList.add('is-active');
-                } else {
-                    btn.classList.remove('is-active');
-                }
-            });
-        }
-
-        // Submit Rating Action (POST /Complaint/Rate)
-        const btnSubmitRating = document.getElementById('btnSubmitRating');
-        if (btnSubmitRating) {
-            btnSubmitRating.addEventListener('click', function () {
-                if (selectedScore === 0) {
-                    if (window.showToast) window.showToast('Please select a star rating first.', 'warning');
-                    else alert('Please select a star rating first.');
+        // Reply form
+        const replyForm = document.getElementById('replyForm');
+        if (replyForm) {
+            replyForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const contentInput = document.getElementById('replyContent');
+                const fileInput = document.getElementById('replyAttachments');
+                const btnPost = document.getElementById('btnPostComment');
+                const content = contentInput ? contentInput.value.trim() : '';
+                if (!content) {
+                    if (window.showToast) window.showToast('Write a comment first.', 'warning');
+                    if (contentInput) contentInput.focus();
                     return;
                 }
 
-                const commentText = document.getElementById('ratingComment') ? document.getElementById('ratingComment').value : '';
+                const label = btnPost ? btnPost.querySelector('span') : null;
+                if (btnPost) btnPost.disabled = true;
+                if (label) label.textContent = 'Posting…';
 
-                $.post('/Complaint/Rate', {
-                    complaintId: complaintId,
-                    score: selectedScore,
-                    comment: commentText
-                }).done(function (res) {
-                    if (res.success) {
-                        if (window.showToast) window.showToast('Thank you! Your feedback has been recorded.', 'success');
-                        setTimeout(() => location.reload(), 1000);
-                    } else {
-                        const msg = 'Error: ' + (res.message || 'Could not record rating');
-                        if (window.showToast) window.showToast(msg, 'error');
-                        else alert(msg);
-                    }
-                }).fail(function () {
-                    if (window.showToast) window.showToast('Network error. Please try again.', 'error');
-                    else alert('Network error. Please try again.');
-                });
-            });
-        }
-
-        // 2. Comments Stream Handling
-        function loadComments() {
-            $.get('/Comment/GetComments', { complaintId: complaintId })
-                .done(function (res) {
-                    if (res.success) {
-                        renderComments(res.comments);
-                    }
-                })
-                .fail(function () {
-                    const list = document.getElementById('commentsList');
-                    if (list) list.innerHTML = '<p class="text-danger small text-center py-3">Could not load case timeline.</p>';
-                });
-        }
-
-        function renderComments(comments) {
-            const list = document.getElementById('commentsList');
-            const badge = document.getElementById('commentCountBadge');
-            if (!list) return;
-
-            if (badge) badge.textContent = `${comments.length} update${comments.length !== 1 ? 's' : ''}`;
-
-            if (comments.length === 0) {
-                list.innerHTML = '<p class="text-muted small text-center py-4">No comments or timeline notes yet.</p>';
-                return;
-            }
-
-            list.innerHTML = '';
-            comments.forEach(c => {
-                const isOfficial = c.authorRole === 'Admin' || c.authorRole === 'Technician';
-                const roleTagClass = c.authorRole === 'Admin' ? 'comment-role-tag--admin' : 
-                                     c.authorRole === 'Technician' ? 'comment-role-tag--technician' : 'comment-role-tag--user';
-
-                const bubble = document.createElement('div');
-                bubble.className = `comment-bubble ${isOfficial ? 'comment-bubble--official' : ''}`;
-
-                let attachmentsHtml = '';
-                if (c.attachments && c.attachments.length > 0) {
-                    attachmentsHtml = '<div class="d-flex gap-2 flex-wrap mt-2 pt-2 border-top">';
-                    c.attachments.forEach(att => {
-                        const isImg = att.contentType && att.contentType.startsWith('image/');
-                        if (isImg) {
-                            attachmentsHtml += `<a href="${att.filePath}" target="_blank" rel="noopener noreferrer"><img src="${att.filePath}" style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--rule);" alt="${att.fileName}" /></a>`;
-                        } else {
-                            attachmentsHtml += `<a href="${att.filePath}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-light border small text-decoration-none"><i class="fas fa-file-pdf text-danger me-1"></i>${att.fileName}</a>`;
-                        }
-                    });
-                    attachmentsHtml += '</div>';
-                }
-
-                bubble.innerHTML = `
-                    <div class="comment-bubble__head">
-                        <div class="comment-author">
-                            <span class="comment-role-tag ${roleTagClass}">${c.authorRole}</span>
-                            <span class="comment-author-name">${escapeHtml(c.authorName)}</span>
-                        </div>
-                        <span class="comment-timestamp">${new Date(c.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
-                    <p class="comment-text">${escapeHtml(c.content)}</p>
-                    ${attachmentsHtml}
-                `;
-                list.appendChild(bubble);
-            });
-        }
-
-        // Post Comment Form Handling
-        const commentForm = document.getElementById('commentForm');
-        if (commentForm) {
-            commentForm.addEventListener('submit', function (e) {
-                e.preventDefault();
-                const contentInput = document.getElementById('commentContent');
-                const fileInput = document.getElementById('commentAttachments');
-                const btnPost = document.getElementById('btnPostComment');
-
-                if (!contentInput.value.trim()) return;
-
-                btnPost.disabled = true;
                 const formData = new FormData();
                 formData.append('complaintId', complaintId);
-                formData.append('content', contentInput.value.trim());
-                formData.append('visibleToUser', 'true');
-
+                formData.append('content', content);
+                const visibleBox = document.getElementById('visibleToUser');
+                if (visibleBox) formData.append('visibleToUser', visibleBox.checked ? 'true' : 'false');
                 if (fileInput && fileInput.files) {
-                    for (let i = 0; i < fileInput.files.length; i++) {
+                    for (let i = 0; i < fileInput.files.length; i += 1) {
                         formData.append('attachments', fileInput.files[i]);
                     }
                 }
@@ -542,31 +766,98 @@
                     processData: false,
                     contentType: false,
                     success: function (res) {
-                        btnPost.disabled = false;
-                        if (res.success) {
-                            contentInput.value = '';
-                            if (fileInput) fileInput.value = '';
-                            if (window.showToast) window.showToast('Update posted successfully.', 'success');
-                            loadComments();
+                        if (res && res.success) {
+                            if (window.showToast) window.showToast('Comment posted.', 'success');
+                            window.location.hash = 'timeline';
+                            window.setTimeout(function () { window.location.reload(); }, 350);
                         } else {
-                            const msg = 'Error: ' + (res.message || 'Failed to post update');
-                            if (window.showToast) window.showToast(msg, 'error');
-                            else alert(msg);
+                            if (btnPost) btnPost.disabled = false;
+                            if (label) label.textContent = 'Post comment';
+                            if (window.showToast) window.showToast((res && res.message) || 'Could not post the comment.', 'error');
                         }
                     },
                     error: function () {
-                        btnPost.disabled = false;
-                        if (window.showToast) window.showToast('Network error posting comment.', 'error');
-                        else alert('Network error posting comment.');
+                        if (btnPost) btnPost.disabled = false;
+                        if (label) label.textContent = 'Post comment';
+                        if (window.showToast) window.showToast('Could not post the comment. Try again.', 'error');
                     }
                 });
             });
         }
 
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text || '';
-            return div.innerHTML;
+        // Rating stars
+        const starButtons = Array.from(document.querySelectorAll('#ratingStars .case-star'));
+        const ratingLabel = document.getElementById('ratingLabel');
+        const ratingDescriptions = [
+            '1 of 5 — Poor',
+            '2 of 5 — Below expectations',
+            '3 of 5 — Satisfactory',
+            '4 of 5 — Good repair',
+            '5 of 5 — Excellent'
+        ];
+        let selectedScore = 0;
+
+        function applyScore(score, focusBtn) {
+            selectedScore = score;
+            starButtons.forEach(function (btn) {
+                const s = parseInt(btn.getAttribute('data-score'), 10);
+                btn.classList.toggle('is-active', s <= score);
+                btn.setAttribute('aria-checked', s === score ? 'true' : 'false');
+                btn.tabIndex = s === (score || 1) ? 0 : -1;
+            });
+            if (ratingLabel) ratingLabel.textContent = ratingDescriptions[score - 1] || 'Select a rating';
+            if (focusBtn) focusBtn.focus();
+        }
+
+        starButtons.forEach(function (btn, idx) {
+            btn.addEventListener('click', function () {
+                applyScore(parseInt(btn.getAttribute('data-score'), 10));
+            });
+            btn.addEventListener('keydown', function (e) {
+                let next = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = starButtons[(idx + 1) % starButtons.length];
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = starButtons[(idx + starButtons.length - 1) % starButtons.length];
+                if (next) {
+                    e.preventDefault();
+                    applyScore(parseInt(next.getAttribute('data-score'), 10), next);
+                }
+            });
+        });
+
+        const btnSubmitRating = document.getElementById('btnSubmitRating');
+        if (btnSubmitRating) {
+            btnSubmitRating.addEventListener('click', function () {
+                if (selectedScore === 0) {
+                    if (window.showToast) window.showToast('Select a rating first.', 'warning');
+                    if (starButtons[0]) starButtons[0].focus();
+                    return;
+                }
+
+                const commentInput = document.getElementById('ratingComment');
+                const label = btnSubmitRating.querySelector('span');
+                btnSubmitRating.disabled = true;
+                if (label) label.textContent = 'Submitting…';
+
+                $.post('/Complaint/Rate', {
+                    complaintId: complaintId,
+                    score: selectedScore,
+                    comment: commentInput ? commentInput.value : ''
+                }).done(function (res) {
+                    if (res && res.success) {
+                        if (window.showToast) window.showToast('Rating recorded.', 'success');
+                        window.location.hash = 'rating';
+                        window.setTimeout(function () { window.location.reload(); }, 300);
+                    } else {
+                        btnSubmitRating.disabled = false;
+                        if (label) label.textContent = 'Submit rating';
+                        if (window.showToast) window.showToast((res && res.message) || 'Could not record the rating.', 'error');
+                    }
+                }).fail(function () {
+                    btnSubmitRating.disabled = false;
+                    if (label) label.textContent = 'Submit rating';
+                    if (window.showToast) window.showToast('Could not record the rating. Try again.', 'error');
+                });
+            });
         }
     });
 </script>
