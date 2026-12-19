@@ -1,366 +1,271 @@
 @model IEnumerable<JanSamadhan.Models.Complaint>
 @{
-    ViewData["Title"] = "Technician Field Operations - JanSamadhan";
+    ViewData["Title"] = "My tasks - JanSamadhan";
+    ViewData["HideDefaultNav"] = true;
+    ViewData["FullWidth"] = true;
 
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
     var stats = ViewBag.Stats;
     int totalAssigned = stats?.TotalAssigned ?? Model.Count();
     int inProgress = stats?.InProgress ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.InProgress);
     int pending = stats?.Pending ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Pending);
     int fixedCount = stats?.Fixed ?? Model.Count(c => c.Status == JanSamadhan.Models.ComplaintStatus.Fixed);
 
-    string techName = ViewBag.TechnicianName as string ?? "Field Operator";
-    string initial = string.IsNullOrWhiteSpace(techName) ? "T" : techName.Substring(0, 1).ToUpperInvariant();
-    string deptName = ViewBag.DepartmentName as string ?? "Municipal Services";
+    string techName = ViewBag.TechnicianName as string ?? "Field technician";
+    string deptName = ViewBag.DepartmentName as string ?? "Municipal department";
     int points = ViewBag.Points as int? ?? 0;
     string badgeLevel = ViewBag.BadgeLevel as string ?? "Bronze";
+
+    Func<DateTime, string> formatAge = createdAt =>
+    {
+        var span = DateTime.UtcNow - createdAt;
+        if (span.TotalDays >= 1) return $"{(int)span.TotalDays}d {span.Hours}h";
+        if (span.TotalHours >= 1) return $"{(int)span.TotalHours}h {span.Minutes}m";
+        return $"{Math.Max(1, (int)span.TotalMinutes)}m";
+    };
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/complaints.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/technician-field.css" asp-append-version="true" />
 }
 
-<!-- 1. Dashboard Header (Unified with Citizen Dashboard) -->
-<div class="dashboard-header">
-    <div class="d-flex align-items-center gap-3">
-        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-primary text-white fw-bold shadow-sm" style="width: 48px; height: 48px; font-size: 1.25rem; flex-shrink: 0;" aria-hidden="true">
-            @initial
-        </div>
-        <div>
-            <h1 class="dashboard-title">Technician Field Operations</h1>
-            <p class="dashboard-subtitle">
-                Welcome back, <strong class="text-dark">@techName</strong> &middot; @deptName
-            </p>
-        </div>
-    </div>
-    <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning rounded-pill px-3 py-2 fw-bold">
-            <i class="fas fa-award text-warning me-1" aria-hidden="true"></i>@points Pts &middot; @badgeLevel
-        </span>
-        <a href="/Technician/AvailableWork" class="dashboard-action-btn">
-            <i class="fas fa-inbox" aria-hidden="true"></i>
-            <span>Claim New Work</span>
-        </a>
-    </div>
-</div>
-
-<!-- 2. 4-Metric KPI Row (Citizen Design System) -->
-<section class="metrics-grid metrics-grid--4" aria-label="Assigned Task Metrics">
-    <div class="metric-card metric-card--primary">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Total Roster</span>
-            <span class="metric-card__count">@totalAssigned</span>
-            <small class="text-muted mt-1 text-xs">All assigned tickets</small>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-clipboard-list"></i>
-        </div>
-    </div>
-
-    <div class="metric-card metric-card--inprogress">
-        <div class="metric-card__content">
-            <span class="metric-card__label">In Field Repair</span>
-            <span class="metric-card__count">@inProgress</span>
-            <small class="text-warning mt-1 text-xs fw-semibold">Active tasks</small>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-screwdriver-wrench"></i>
-        </div>
-    </div>
-
-    <div class="metric-card metric-card--pending">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Awaiting Triage</span>
-            <span class="metric-card__count">@pending</span>
-            <small class="text-danger mt-1 text-xs fw-semibold">Action required</small>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-clock"></i>
-        </div>
-    </div>
-
-    <div class="metric-card metric-card--fixed">
-        <div class="metric-card__content">
-            <span class="metric-card__label">Resolved Fixed</span>
-            <span class="metric-card__count">@fixedCount</span>
-            <small class="text-success mt-1 text-xs fw-semibold">Proof uploaded</small>
-        </div>
-        <div class="metric-card__icon" aria-hidden="true">
-            <i class="fas fa-circle-check"></i>
-        </div>
-    </div>
-</section>
-
-<!-- 3. Toolbar (Segmented Tabs, Navigation & Live Search) -->
-<div class="complaints-toolbar">
-    <!-- Segmented Status Tabs -->
-    <div class="filter-tabs" role="tablist" aria-label="Filter Assigned Tasks">
-        <button type="button" class="filter-tab active" data-filter="all" role="tab" aria-selected="true">
-            <span>All Tasks</span>
-            <span class="filter-tab__count">@totalAssigned</span>
-        </button>
-        <button type="button" class="filter-tab" data-filter="inprogress" role="tab" aria-selected="false">
-            <span>In Field</span>
-            <span class="filter-tab__count">@inProgress</span>
-        </button>
-        <button type="button" class="filter-tab" data-filter="pending" role="tab" aria-selected="false">
-            <span>Pending</span>
-            <span class="filter-tab__count">@pending</span>
-        </button>
-        <button type="button" class="filter-tab" data-filter="fixed" role="tab" aria-selected="false">
-            <span>Resolved</span>
-            <span class="filter-tab__count">@fixedCount</span>
-        </button>
-    </div>
-
-    <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
-        <a href="/Technician/AvailableWork" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1">
-            <i class="fas fa-inbox" aria-hidden="true"></i> <span>Work Pool</span>
-        </a>
-        <a href="/Technician/Scoreboard" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1">
-            <i class="fas fa-medal" aria-hidden="true"></i> <span>Leaderboard</span>
-        </a>
-        <div class="search-wrapper" style="max-width: 260px;">
-            <i class="fas fa-search search-icon" aria-hidden="true"></i>
-            <input type="search" id="taskSearchInput" class="search-input" placeholder="Search tasks or address..." aria-label="Search assigned tasks" />
-        </div>
-    </div>
-</div>
-
-<!-- 4. Tasks Table & Cards Presentation -->
-@if (!Model.Any())
-{
-    <div class="card border rounded-4 shadow-sm bg-white p-5 text-center my-4">
-        <i class="fas fa-clipboard-check fa-3x text-muted opacity-50 mb-3" aria-hidden="true"></i>
-        <h2 class="h5 fw-bold text-dark">No Assigned Tasks Right Now</h2>
-        <p class="text-muted small mb-4">You have cleared all active field duties or have not been dispatched new tickets.</p>
-        <div>
-            <a href="/Technician/AvailableWork" class="dashboard-action-btn">
-                <i class="fas fa-inbox me-1"></i> Browse Department Work Pool
+<div class="field-shell field-shell--nav" data-field-page="tasks">
+    <header class="field-topbar">
+        <div class="field-topbar__inner">
+            <a class="field-brand" href="/Technician/Dashboard" aria-label="JanSamadhan field record">
+                <span class="field-brand__mark" aria-hidden="true">JS</span>
+                <span class="field-brand__text">Field record</span>
             </a>
+
+            <nav class="field-desktop-nav" aria-label="Field workspace">
+                <a href="/Technician/Dashboard" aria-current="page">Tasks</a>
+                <a href="/Technician/AvailableWork">Work pool</a>
+                <a href="/Technician/Scoreboard">Performance</a>
+            </nav>
+
+            <div class="field-topbar__identity">
+                <p class="field-tech-name">@techName</p>
+                <p class="field-tech-meta">
+                    <span>@deptName</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span data-field-points>@points.ToString("N0", culture) pts</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>@badgeLevel</span>
+                </p>
+            </div>
+
+            <div class="field-topbar__tools">
+                <button type="button"
+                        class="field-icon-link"
+                        data-theme-toggle
+                        aria-pressed="false"
+                        aria-label="Switch to dark theme"
+                        title="Switch to dark theme"
+                        hidden>
+                    <i class="fas fa-moon" data-theme-icon="moon" aria-hidden="true"></i>
+                    <i class="fas fa-sun" data-theme-icon="sun" aria-hidden="true"></i>
+                </button>
+                <a class="field-icon-link" href="/Account/Profile" aria-label="Profile" title="Profile">
+                    <i class="fas fa-user" aria-hidden="true"></i>
+                </a>
+                <a class="field-icon-link" href="/Account/Logout" aria-label="Sign out" title="Sign out">
+                    <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                </a>
+            </div>
         </div>
-    </div>
-}
-else
-{
-    <!-- Desktop Table View -->
-    <div class="complaints-table-container mb-4">
-        <table class="complaints-table mb-0" aria-label="Assigned Field Tasks">
-            <thead>
-                <tr>
-                    <th scope="col">Case ID</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Location Address</th>
-                    <th scope="col">Citizen</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Reported Date</th>
-                    <th scope="col" class="text-end">Field Actions</th>
-                </tr>
-            </thead>
-            <tbody id="techTasksTbody">
+    </header>
+
+    <div class="field-main">
+        <header class="field-page-head">
+            <div>
+                <p class="field-kicker">@DateTime.Now.ToString("dddd, d MMMM", culture)</p>
+                <h1 class="field-page-title">My tasks</h1>
+                <p class="field-page-sub">Assigned field work, newest first.</p>
+            </div>
+        </header>
+
+        <dl class="field-ledger" aria-label="Task counts">
+            <div class="field-ledger__cell">
+                <dt>Assigned</dt>
+                <dd>@totalAssigned</dd>
+            </div>
+            <div class="field-ledger__cell">
+                <dt>Pending</dt>
+                <dd>@pending</dd>
+            </div>
+            <div class="field-ledger__cell">
+                <dt>In field</dt>
+                <dd>@inProgress</dd>
+            </div>
+            <div class="field-ledger__cell">
+                <dt>Fixed</dt>
+                <dd>@fixedCount</dd>
+            </div>
+        </dl>
+
+        <div class="field-toolbar">
+            <div class="tabs-record field-tabs" role="group" aria-label="Filter tasks by status">
+                <button type="button" class="field-tab" data-filter="all" aria-pressed="true">
+                    All <span class="tabs-record__count">@totalAssigned</span>
+                </button>
+                <button type="button" class="field-tab" data-filter="inprogress" aria-pressed="false">
+                    In field <span class="tabs-record__count">@inProgress</span>
+                </button>
+                <button type="button" class="field-tab" data-filter="pending" aria-pressed="false">
+                    Pending <span class="tabs-record__count">@pending</span>
+                </button>
+                <button type="button" class="field-tab" data-filter="fixed" aria-pressed="false">
+                    Fixed <span class="tabs-record__count">@fixedCount</span>
+                </button>
+            </div>
+
+            <div class="field-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <label class="visually-hidden" for="taskSearch">Search tasks or address</label>
+                <input type="search" id="taskSearch" placeholder="Search tasks or address" autocomplete="off" />
+            </div>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <section class="field-empty" aria-labelledby="emptyTasksTitle">
+                <p class="field-empty__kicker">Field record</p>
+                <h2 class="field-empty__title" id="emptyTasksTitle">No tasks on your round.</h2>
+                <p class="field-empty__text">Claim an open case from the department work pool and it will appear here.</p>
+                <a class="btn btn--primary" href="/Technician/AvailableWork">
+                    <i class="fas fa-inbox" aria-hidden="true"></i>
+                    <span>Open work pool</span>
+                </a>
+            </section>
+        }
+        else
+        {
+            <p class="field-result-status" id="taskResultStatus" role="status" aria-live="polite">
+                Showing @Model.Count() of @Model.Count() tasks
+            </p>
+
+            <div class="field-task-list" id="taskList" aria-label="Assigned tasks">
                 @foreach (var c in Model)
                 {
                     var isFixed = c.Status == JanSamadhan.Models.ComplaintStatus.Fixed;
                     var isInProgress = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress;
                     var statusKey = isFixed ? "fixed" : (isInProgress ? "inprogress" : "pending");
-                    var statusClass = isFixed ? "status-pill--fixed" : (isInProgress ? "status-pill--inprogress" : "status-pill--pending");
+                    var stampClass = isFixed ? "stamp--fixed" : (isInProgress ? "stamp--progress" : "stamp--reported");
+                    var statusLabel = isFixed ? "Fixed" : (isInProgress ? "In field" : "Pending");
+                    var address = string.IsNullOrWhiteSpace(c.Address) ? "Coordinates logged" : c.Address;
+                    var meta = isFixed
+                        ? $"Fixed {(c.UpdatedAt ?? c.CreatedAt).ToLocalTime().ToString("d MMM", culture)}"
+                        : $"Age {formatAge(c.CreatedAt)}";
+                    var searchText = $"{c.ComplaintId} JS-{c.ComplaintId} {c.ProblemType} {c.Address} {c.Description} {c.User?.Name}";
 
-                    var elapsedHours = (DateTime.UtcNow - c.CreatedAt).TotalHours;
-                    var isUrgent = elapsedHours > 48 && !isFixed;
-
-                    <tr class="task-row" data-status="@statusKey" data-search="@c.ComplaintId @c.ProblemType @c.Address @c.Description @(c.User?.Name)">
-                        <td>
-                            <strong class="text-dark">#JS-@c.ComplaintId</strong>
-                            @if (isUrgent)
-                            {
-                                <span class="badge bg-danger text-white rounded-pill text-xs ms-1">Urgent</span>
-                            }
-                            <div class="text-muted" style="font-size: 0.75rem;">
-                                @c.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")
+                    <article class="field-task task-row"
+                             id="task_@c.ComplaintId"
+                             data-status="@statusKey"
+                             data-search="@searchText">
+                        <div class="field-task__body">
+                            <div class="field-task__top">
+                                <span class="stamp @stampClass">@statusLabel</span>
+                                <span class="field-task__meta">#JS-@c.ComplaintId &middot; @meta</span>
                             </div>
-                        </td>
-                        <td>
-                            <span class="category-pill">
-                                @c.ProblemType
-                            </span>
-                            @if (!string.IsNullOrWhiteSpace(c.Description))
-                            {
-                                <div class="text-muted small text-truncate mt-1" style="max-width: 220px;" title="@c.Description">
-                                    @c.Description
-                                </div>
-                            }
-                        </td>
-                        <td>
-                            <div class="d-flex align-items-center gap-1 text-truncate" style="max-width: 240px;" title="@c.Address">
-                                <i class="fas fa-location-dot text-danger flex-shrink-0" aria-hidden="true"></i>
-                                <span>@(string.IsNullOrWhiteSpace(c.Address) ? "Coordinates registered" : c.Address)</span>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="fw-semibold text-dark small">@(c.User?.Name ?? "Anonymous")</div>
-                            <span class="badge bg-light text-muted border text-xs">@(c.User?.Role ?? "Citizen")</span>
-                        </td>
-                        <td>
-                            <span class="status-pill @statusClass">
-                                @(c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : c.Status.ToString())
-                            </span>
-                        </td>
-                        <td class="small text-muted whitespace-nowrap">
-                            @c.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")
-                            <span class="d-block text-xs">@c.CreatedAt.ToLocalTime().ToString("hh:mm tt")</span>
-                        </td>
-                        <td class="text-end">
-                            <div class="d-inline-flex align-items-center gap-2">
-                                <a href="https://www.google.com/maps/search/?api=1&query=@c.Latitude,@c.Longitude" 
-                                   target="_blank" rel="noopener noreferrer" 
-                                   class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" title="Open navigation in Google Maps">
-                                    <i class="fas fa-location-arrow text-primary" aria-hidden="true"></i>
-                                </a>
-                                <a href="/Technician/Details/@c.ComplaintId" class="table-action-btn">
-                                    <span>@(isFixed ? "Review Proof" : "Work on Task")</span>
-                                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
+                            <h2 class="field-task__category">@c.ProblemType</h2>
+                            <p class="field-task__address">@address</p>
+                        </div>
+                        <div class="field-task__actions">
+                            <a class="btn btn--primary field-task__open"
+                               href="/Technician/Details/@c.ComplaintId"
+                               aria-label="Open case #JS-@c.ComplaintId: @c.ProblemType">Open</a>
+                        </div>
+                    </article>
                 }
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Mobile Card Feed -->
-    <div class="complaints-cards-container mb-4" id="techTasksMobileFeed">
-        @foreach (var c in Model)
-        {
-            var isFixed = c.Status == JanSamadhan.Models.ComplaintStatus.Fixed;
-            var isInProgress = c.Status == JanSamadhan.Models.ComplaintStatus.InProgress;
-            var statusKey = isFixed ? "fixed" : (isInProgress ? "inprogress" : "pending");
-            var statusClass = isFixed ? "status-pill--fixed" : (isInProgress ? "status-pill--inprogress" : "status-pill--pending");
-
-            var elapsedHours = (DateTime.UtcNow - c.CreatedAt).TotalHours;
-            var isUrgent = elapsedHours > 48 && !isFixed;
-
-            <div class="mobile-complaint-card task-card" data-status="@statusKey" data-search="@c.ComplaintId @c.ProblemType @c.Address @c.Description @(c.User?.Name)">
-                <div class="mobile-card__head">
-                    <span class="category-pill">
-                        <strong>#JS-@c.ComplaintId</strong> &middot; @c.ProblemType
-                    </span>
-                    <span class="status-pill @statusClass">
-                        @(c.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : c.Status.ToString())
-                    </span>
-                </div>
-                <div class="d-flex align-items-center justify-content-between">
-                    <span class="fw-bold text-dark fs-6">@c.ProblemType</span>
-                    @if (isUrgent)
-                    {
-                        <span class="badge bg-danger text-white rounded-pill text-xs">Over 48h</span>
-                    }
-                </div>
-                <p class="text-muted small mb-1">@(string.IsNullOrWhiteSpace(c.Description) ? "No detailed description provided." : c.Description)</p>
-                <div class="d-flex align-items-center gap-2 text-muted small">
-                    <i class="fas fa-location-dot text-danger flex-shrink-0" aria-hidden="true"></i>
-                    <span class="text-truncate">@(string.IsNullOrWhiteSpace(c.Address) ? "Geo-coordinates logged" : c.Address)</span>
-                </div>
-                <div class="d-flex align-items-center justify-content-between pt-3 border-top mt-2">
-                    <a href="https://www.google.com/maps/search/?api=1&query=@c.Latitude,@c.Longitude" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-                        <i class="fas fa-location-arrow me-1" aria-hidden="true"></i> Navigate
-                    </a>
-                    <a href="/Technician/Details/@c.ComplaintId" class="table-action-btn">
-                        <span>@(isFixed ? "Review Proof" : "Work on Task")</span>
-                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                    </a>
-                </div>
             </div>
+
+            <section class="field-empty field-empty--inline" id="noTaskResults" hidden aria-labelledby="noTaskResultsTitle">
+                <h2 class="field-empty__title" id="noTaskResultsTitle">No tasks match.</h2>
+                <p class="field-empty__text">Try another status or clear the search.</p>
+                <button type="button" class="btn btn--secondary" id="btnResetTaskFilters">Reset filters</button>
+            </section>
         }
     </div>
 
-    <!-- Empty Search Results Card -->
-    <div class="card border rounded-4 shadow-sm bg-white p-5 text-center my-4" id="noFilterResultsCard" style="display: none;">
-        <i class="fas fa-filter fa-3x text-muted opacity-50 mb-3" aria-hidden="true"></i>
-        <h2 class="h5 fw-bold text-dark">No matching tasks found</h2>
-        <p class="text-muted small mb-3">Try adjusting your search keywords or switching status tabs.</p>
-        <div>
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" id="btnResetTechFilters">Reset Filters</button>
-        </div>
-    </div>
-}
+    <nav class="field-bottom-nav" aria-label="Field workspace">
+        <a class="field-bottom-nav__item" href="/Technician/Dashboard" aria-current="page">
+            <i class="fas fa-clipboard-check" aria-hidden="true"></i>
+            <span>Tasks</span>
+        </a>
+        <a class="field-bottom-nav__item" href="/Technician/AvailableWork">
+            <i class="fas fa-inbox" aria-hidden="true"></i>
+            <span>Work pool</span>
+        </a>
+        <a class="field-bottom-nav__item" href="/Technician/Scoreboard">
+            <i class="fas fa-chart-simple" aria-hidden="true"></i>
+            <span>Performance</span>
+        </a>
+    </nav>
+</div>
 
 @section Scripts {
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const tabs = document.querySelectorAll('.filter-tab[data-filter]');
-        const searchInput = document.getElementById('taskSearchInput');
-        const rows = document.querySelectorAll('.task-row');
-        const cards = document.querySelectorAll('.task-card');
-        const emptyState = document.getElementById('noFilterResultsCard');
-        const resetBtn = document.getElementById('btnResetTechFilters');
+    document.body.classList.add('field-page-nav');
 
-        let currentFilter = 'all';
-        let searchQuery = '';
+    (function () {
+        'use strict';
+
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.field-tab[data-filter]'));
+        var rows = Array.prototype.slice.call(document.querySelectorAll('.task-row'));
+        var search = document.getElementById('taskSearch');
+        var empty = document.getElementById('noTaskResults');
+        var status = document.getElementById('taskResultStatus');
+        var reset = document.getElementById('btnResetTaskFilters');
+        var currentFilter = 'all';
+        var query = '';
 
         function applyFilter() {
-            let visibleCount = 0;
+            var visible = 0;
+            rows.forEach(function (row) {
+                var matchesStatus = currentFilter === 'all' || row.getAttribute('data-status') === currentFilter;
+                var haystack = (row.getAttribute('data-search') || '').toLowerCase();
+                var matchesQuery = !query || haystack.indexOf(query) !== -1;
+                var show = matchesStatus && matchesQuery;
+                row.hidden = !show;
+                if (show) { visible++; }
+            });
 
-            function matches(el) {
-                const status = el.getAttribute('data-status');
-                const search = (el.getAttribute('data-search') || '').toLowerCase();
-                const matchesStatus = currentFilter === 'all' || status === currentFilter;
-                const matchesQuery = !searchQuery || search.includes(searchQuery);
-                return matchesStatus && matchesQuery;
+            if (empty) {
+                empty.hidden = !(rows.length > 0 && visible === 0);
             }
-
-            rows.forEach(r => {
-                const m = matches(r);
-                r.style.display = m ? '' : 'none';
-                if (m) visibleCount++;
-            });
-
-            cards.forEach(c => {
-                c.style.display = matches(c) ? '' : 'none';
-            });
-
-            if (emptyState) {
-                emptyState.style.display = (visibleCount === 0 && (rows.length > 0)) ? '' : 'none';
+            if (status) {
+                status.textContent = rows.length ? 'Showing ' + visible + ' of ' + rows.length + ' tasks' : '';
             }
         }
 
-        tabs.forEach(tab => {
+        tabs.forEach(function (tab) {
             tab.addEventListener('click', function () {
-                tabs.forEach(t => {
-                    t.classList.remove('active');
-                    t.setAttribute('aria-selected', 'false');
+                currentFilter = tab.getAttribute('data-filter') || 'all';
+                tabs.forEach(function (item) {
+                    item.setAttribute('aria-pressed', item === tab ? 'true' : 'false');
                 });
-                this.classList.add('active');
-                this.setAttribute('aria-selected', 'true');
-                currentFilter = this.getAttribute('data-filter');
                 applyFilter();
             });
         });
 
-        if (searchInput) {
-            searchInput.addEventListener('input', function () {
-                searchQuery = this.value.trim().toLowerCase();
+        if (search) {
+            search.addEventListener('input', function () {
+                query = search.value.trim().toLowerCase();
                 applyFilter();
             });
         }
 
-        if (resetBtn) {
-            resetBtn.addEventListener('click', function () {
+        if (reset) {
+            reset.addEventListener('click', function () {
                 currentFilter = 'all';
-                searchQuery = '';
-                if (searchInput) searchInput.value = '';
-                tabs.forEach(t => {
-                    if (t.getAttribute('data-filter') === 'all') {
-                        t.classList.add('active');
-                        t.setAttribute('aria-selected', 'true');
-                    } else {
-                        t.classList.remove('active');
-                        t.setAttribute('aria-selected', 'false');
-                    }
+                query = '';
+                if (search) { search.value = ''; }
+                tabs.forEach(function (item) {
+                    item.setAttribute('aria-pressed', item.getAttribute('data-filter') === 'all' ? 'true' : 'false');
                 });
                 applyFilter();
             });
         }
-    });
+    })();
 </script>
 }

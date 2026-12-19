@@ -1,175 +1,208 @@
 @model IEnumerable<JanSamadhan.Models.Complaint>
 @{
-    ViewData["Title"] = "Department Work Pool - JanSamadhan";
+    ViewData["Title"] = "Work pool - JanSamadhan";
+    ViewData["HideDefaultNav"] = true;
     ViewData["FullWidth"] = true;
 
-    string techName = ViewBag.TechnicianName as string ?? "Field Operator";
-    string initial = string.IsNullOrWhiteSpace(techName) ? "T" : techName.Substring(0, 1).ToUpperInvariant();
-    string deptName = ViewBag.DepartmentName as string ?? "Municipal Services";
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    string techName = ViewBag.TechnicianName as string ?? "Field technician";
+    string deptName = ViewBag.DepartmentName as string ?? "Municipal department";
     int points = ViewBag.Points as int? ?? 0;
     string badgeLevel = ViewBag.BadgeLevel as string ?? "Bronze";
+    string? poolMessage = ViewBag.Message as string;
+
+    Func<DateTime, string> formatAge = createdAt =>
+    {
+        var span = DateTime.UtcNow - createdAt;
+        if (span.TotalDays >= 1) return $"{(int)span.TotalDays}d {span.Hours}h";
+        if (span.TotalHours >= 1) return $"{(int)span.TotalHours}h {span.Minutes}m";
+        return $"{Math.Max(1, (int)span.TotalMinutes)}m";
+    };
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/technician-field.css" asp-append-version="true" />
 }
 
-<div class="container-fluid px-3 px-md-4 py-4">
-    <!-- 1. Operator Header Banner -->
-    <div class="tech-header-card">
-        <div class="tech-operator-meta">
-            <div class="tech-operator-avatar" aria-hidden="true">@initial</div>
-            <div>
-                <h1 class="tech-operator-name">@techName</h1>
-                <div class="tech-operator-dept">
-                    <i class="fas fa-building text-primary" aria-hidden="true"></i>
-                    <span>@deptName</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            <span class="badge bg-warning bg-opacity-25 text-dark border border-warning rounded-pill px-3 py-2 fw-bold">
-                <i class="fas fa-award text-warning me-1" aria-hidden="true"></i>@points Pts &middot; @badgeLevel
-            </span>
-            <a href="/Technician/Dashboard" class="btn btn-outline-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1">
-                <i class="fas fa-arrow-left" aria-hidden="true"></i>
-                <span>My Active Roster</span>
+<div class="field-shell field-shell--nav" data-field-page="work-pool">
+    <header class="field-topbar">
+        <div class="field-topbar__inner">
+            <a class="field-brand" href="/Technician/Dashboard" aria-label="JanSamadhan field record">
+                <span class="field-brand__mark" aria-hidden="true">JS</span>
+                <span class="field-brand__text">Field record</span>
             </a>
-        </div>
-    </div>
 
-    <!-- 2. Mobile Segmented Nav Switcher -->
-    <nav class="tech-segmented-nav" aria-label="Field Workspace Modes">
-        <a href="/Technician/Dashboard" class="tech-seg-link">
-            <i class="fas fa-clipboard-check" aria-hidden="true"></i>
-            <span>My Tasks</span>
-        </a>
-        <a href="/Technician/AvailableWork" class="tech-seg-link is-active" aria-current="page">
-            <i class="fas fa-inbox" aria-hidden="true"></i>
-            <span>Work Pool (@Model.Count())</span>
-        </a>
-        <a href="/Technician/Scoreboard" class="tech-seg-link">
-            <i class="fas fa-medal" aria-hidden="true"></i>
-            <span>Leaderboard</span>
-        </a>
-    </nav>
+            <nav class="field-desktop-nav" aria-label="Field workspace">
+                <a href="/Technician/Dashboard">Tasks</a>
+                <a href="/Technician/AvailableWork" aria-current="page">Work pool</a>
+                <a href="/Technician/Scoreboard">Performance</a>
+            </nav>
 
-    @if (!string.IsNullOrEmpty(ViewBag.Message))
-    {
-        <div class="alert alert-warning rounded-3 shadow-sm mb-4" role="alert">
-            <i class="fas fa-triangle-exclamation me-2" aria-hidden="true"></i>@ViewBag.Message
-        </div>
-    }
+            <div class="field-topbar__identity">
+                <p class="field-tech-name">@techName</p>
+                <p class="field-tech-meta">
+                    <span>@deptName</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span data-field-points>@points.ToString("N0", culture) pts</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>@badgeLevel</span>
+                </p>
+            </div>
 
-    <!-- 3. Work Pool Cards Feed -->
-    @if (!Model.Any())
-    {
-        <div class="card border rounded-4 shadow-sm bg-white p-5 text-center my-4">
-            <i class="fas fa-inbox fa-3x text-muted opacity-50 mb-3" aria-hidden="true"></i>
-            <h2 class="h5 fw-bold text-dark">No Open Tasks in Queue</h2>
-            <p class="text-muted small mb-4">All civic complaints in your department jurisdiction have been assigned or resolved.</p>
-            <div>
-                <a href="/Technician/Dashboard" class="btn btn-primary rounded-pill px-4 fw-semibold">
-                    Return to My Active Tasks &rarr;
+            <div class="field-topbar__tools">
+                <button type="button"
+                        class="field-icon-link"
+                        data-theme-toggle
+                        aria-pressed="false"
+                        aria-label="Switch to dark theme"
+                        title="Switch to dark theme"
+                        hidden>
+                    <i class="fas fa-moon" data-theme-icon="moon" aria-hidden="true"></i>
+                    <i class="fas fa-sun" data-theme-icon="sun" aria-hidden="true"></i>
+                </button>
+                <a class="field-icon-link" href="/Account/Profile" aria-label="Profile" title="Profile">
+                    <i class="fas fa-user" aria-hidden="true"></i>
+                </a>
+                <a class="field-icon-link" href="/Account/Logout" aria-label="Sign out" title="Sign out">
+                    <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
                 </a>
             </div>
         </div>
-    }
-    else
-    {
-        <div class="tech-task-grid" role="feed" aria-label="Available Jobs Feed">
-            @foreach (var c in Model)
-            {
-                var elapsedHours = (DateTime.UtcNow - c.CreatedAt).TotalHours;
-                var isUrgent = elapsedHours > 48;
-                var urgencyClass = isUrgent ? "tech-urgency-badge--urgent" : "tech-urgency-badge--normal";
-                var urgencyLabel = isUrgent ? "Over 48h Awaiting" : (elapsedHours > 24 ? "24-48h In Queue" : "New Report");
+    </header>
 
-                <article class="tech-task-card" id="task_card_@c.ComplaintId" aria-labelledby="avail_title_@c.ComplaintId">
-                    <div>
-                        <div class="tech-task-card__header">
-                            <div class="tech-task-badge-group">
-                                <span class="badge bg-light text-dark border fw-bold text-xs">@c.ProblemType</span>
-                                <span class="tech-urgency-badge @urgencyClass">
-                                    <i class="fas fa-hourglass-half" aria-hidden="true"></i>
-                                    <span>@urgencyLabel</span>
-                                </span>
+    <div class="field-main">
+        <header class="field-page-head">
+            <div>
+                <p class="field-kicker">Work pool</p>
+                <h1 class="field-page-title">Open cases</h1>
+                <p class="field-page-sub">Unclaimed cases routed to @deptName. Claim one to add it to your tasks.</p>
+            </div>
+        </header>
+
+        @if (!string.IsNullOrWhiteSpace(poolMessage))
+        {
+            <p class="field-alert field-alert--warning" role="status">@poolMessage</p>
+        }
+
+        @if (!Model.Any())
+        {
+            <section class="field-empty" aria-labelledby="emptyPoolTitle">
+                <p class="field-empty__kicker">Work pool</p>
+                <h2 class="field-empty__title" id="emptyPoolTitle">The pool is clear.</h2>
+                <p class="field-empty__text">No unclaimed cases are waiting in @deptName right now.</p>
+                <a class="btn btn--secondary" href="/Technician/Dashboard">
+                    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                    <span>Back to my tasks</span>
+                </a>
+            </section>
+        }
+        else
+        {
+            <p class="field-result-status" id="poolStatus" role="status" aria-live="polite">
+                @Model.Count() open in @deptName
+            </p>
+
+            <div class="field-task-list" id="poolList" aria-label="Open cases in the work pool">
+                @foreach (var c in Model)
+                {
+                    var address = string.IsNullOrWhiteSpace(c.Address) ? "Coordinates logged" : c.Address;
+                    var lat = c.Latitude.ToString("F5", culture);
+                    var lng = c.Longitude.ToString("F5", culture);
+                    var mapsUrl = $"https://www.google.com/maps/search/?api=1&query={lat},{lng}";
+
+                    <article class="field-task field-task--pool field-pool-item"
+                             id="task_card_@c.ComplaintId"
+                             data-pool-id="@c.ComplaintId">
+                        <div class="field-task__body">
+                            <div class="field-task__top">
+                                <span class="stamp stamp--reported">Open</span>
+                                <span class="field-task__meta">#JS-@c.ComplaintId &middot; Age @formatAge(c.CreatedAt)</span>
                             </div>
-                            <span class="badge bg-info bg-opacity-25 text-primary border border-info rounded-pill text-xs px-2 py-1">
-                                Open Pool
-                            </span>
+                            <h2 class="field-task__category">@c.ProblemType</h2>
+                            <p class="field-task__address">@address</p>
                         </div>
-
-                        <div class="tech-task-card__body">
-                            <h2 class="tech-task-title" id="avail_title_@c.ComplaintId">
-                                Complaint #@c.ComplaintId
-                            </h2>
-                            <p class="tech-task-desc">
-                                @(string.IsNullOrWhiteSpace(c.Description) ? "No detailed notes provided by citizen." : c.Description)
-                            </p>
-
-                            <!-- Location Box -->
-                            <div class="tech-task-location">
-                                <i class="fas fa-location-dot text-danger mt-1 flex-shrink-0" aria-hidden="true"></i>
-                                <span>@(string.IsNullOrWhiteSpace(c.Address) ? "Geo-coordinates logged" : c.Address)</span>
-                            </div>
-
-                            <div class="tech-task-meta-row">
-                                <span><i class="fas fa-user text-muted me-1" aria-hidden="true"></i>@(c.User?.Name ?? "Citizen")</span>
-                                <span><i class="fas fa-clock text-muted me-1" aria-hidden="true"></i>@c.CreatedAt.ToLocalTime().ToString("MMM dd, hh:mm tt")</span>
-                            </div>
+                        <div class="field-task__actions field-task__actions--pool">
+                            <a class="btn btn--secondary field-task__nav"
+                               href="@mapsUrl"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               aria-label="Navigate to case #JS-@c.ComplaintId">
+                                <i class="fas fa-location-arrow" aria-hidden="true"></i>
+                                <span>Navigate</span>
+                            </a>
+                            <button type="button"
+                                    class="btn btn--primary field-task__claim"
+                                    id="btn_claim_@c.ComplaintId"
+                                    onclick="claimTask(@c.ComplaintId)"
+                                    aria-label="Claim case #JS-@c.ComplaintId">
+                                Claim
+                            </button>
                         </div>
-                    </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>
 
-                    <!-- 1-Tap Field Action Buttons -->
-                    <div class="tech-task-card__footer">
-                        <a href="https://www.google.com/maps/search/?api=1&query=@c.Latitude,@c.Longitude" target="_blank" rel="noopener noreferrer" class="tech-action-btn tech-action-btn--navigate" aria-label="Preview location on Google Maps">
-                            <i class="fas fa-location-arrow" aria-hidden="true"></i>
-                            <span>Navigate</span>
-                        </a>
-                        <button type="button" class="tech-action-btn tech-action-btn--primary" id="btn_claim_@c.ComplaintId" onclick="claimTask(@c.ComplaintId)" aria-label="Claim complaint #@c.ComplaintId into my tasks">
-                            <i class="fas fa-hand-holding-hand" aria-hidden="true"></i>
-                            <span>Claim Task</span>
-                        </button>
-                    </div>
-                </article>
-            }
-        </div>
-    }
+    <nav class="field-bottom-nav" aria-label="Field workspace">
+        <a class="field-bottom-nav__item" href="/Technician/Dashboard">
+            <i class="fas fa-clipboard-check" aria-hidden="true"></i>
+            <span>Tasks</span>
+        </a>
+        <a class="field-bottom-nav__item" href="/Technician/AvailableWork" aria-current="page">
+            <i class="fas fa-inbox" aria-hidden="true"></i>
+            <span>Work pool</span>
+        </a>
+        <a class="field-bottom-nav__item" href="/Technician/Scoreboard">
+            <i class="fas fa-chart-simple" aria-hidden="true"></i>
+            <span>Performance</span>
+        </a>
+    </nav>
 </div>
 
 @section Scripts {
 <script>
+    document.body.classList.add('field-page-nav');
+
     function claimTask(complaintId) {
-        const btn = $(`#btn_claim_${complaintId}`);
-        btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status"></span> Claiming...');
+        var btn = document.getElementById('btn_claim_' + complaintId);
+        if (!btn || btn.disabled) { return; }
 
-        $.post(`/Technician/Claim?id=${complaintId}`)
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.textContent = 'Claiming...';
+
+        function restore() {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.textContent = 'Claim';
+        }
+
+        function notify(message, type) {
+            if (window.showToast) { window.showToast(message, type); }
+            else { alert(message); }
+        }
+
+        $.post('/Technician/Claim?id=' + encodeURIComponent(complaintId))
             .done(function (res) {
-                if (res.success) {
-                    if (window.showToast) window.showToast('Task claimed successfully. Added to your dashboard.', 'success');
-                    const card = $(`#task_card_${complaintId}`);
-                    card.css('transition', 'transform 200ms ease, opacity 200ms ease');
-                    card.css({ transform: 'scale(0.95)', opacity: '0' });
-
-                    setTimeout(function () {
-                        card.remove();
-                        if ($('.tech-task-card').length === 0) {
-                            window.location.reload();
-                        }
-                    }, 220);
+                if (res && res.success) {
+                    notify('Task claimed. It is now on your tasks.', 'success');
+                    var card = document.getElementById('task_card_' + complaintId);
+                    if (card) { card.remove(); }
+                    var left = document.querySelectorAll('.field-pool-item').length;
+                    var status = document.getElementById('poolStatus');
+                    if (status) {
+                        status.textContent = left + ' open in the work pool';
+                    }
+                    if (left === 0) { window.location.reload(); }
                 } else {
-                    btn.prop('disabled', false).html('<i class="fas fa-hand-holding-hand"></i> <span>Claim Task</span>');
-                    const msg = res.message || 'Could not claim task.';
-                    if (window.showToast) window.showToast(msg, 'error');
-                    else alert(msg);
+                    restore();
+                    notify((res && res.message) || 'Could not claim task.', 'error');
                 }
             })
             .fail(function () {
-                btn.prop('disabled', false).html('<i class="fas fa-hand-holding-hand"></i> <span>Claim Task</span>');
-                if (window.showToast) window.showToast('Server error occurred while claiming task.', 'error');
-                else alert('Server error occurred while claiming task.');
+                restore();
+                notify('Could not claim task. Check your connection and try again.', 'error');
             });
     }
 </script>

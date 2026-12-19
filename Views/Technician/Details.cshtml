@@ -1,412 +1,297 @@
 @model JanSamadhan.Models.Complaint
 @{
-    ViewData["Title"] = $"Task #{Model.ComplaintId} Resolution - JanSamadhan";
+    ViewData["Title"] = $"Case #JS-{Model.ComplaintId} - JanSamadhan";
+    ViewData["HideDefaultNav"] = true;
+    ViewData["FullWidth"] = true;
 
-    var workPhoto = Model.TechnicianPhotos?.FirstOrDefault(p => p.PhotoType == "WorkInProgress");
-    var fixedPhoto = Model.TechnicianPhotos?.FirstOrDefault(p => p.PhotoType == "Fixed");
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    var techPhotos = Model.TechnicianPhotos != null
+        ? Model.TechnicianPhotos.OrderByDescending(p => p.UploadedAt).ToList()
+        : new List<JanSamadhan.Models.TechnicianPhoto>();
+    var workPhoto = techPhotos.FirstOrDefault(p => string.Equals(p.PhotoType, "WorkInProgress", StringComparison.OrdinalIgnoreCase));
+    var fixedPhoto = techPhotos.FirstOrDefault(p => string.Equals(p.PhotoType, "Fixed", StringComparison.OrdinalIgnoreCase));
     var hasWorkPhoto = workPhoto != null;
     var hasFixedPhoto = fixedPhoto != null;
 
     var isFixed = Model.Status == JanSamadhan.Models.ComplaintStatus.Fixed;
     var isInProgress = Model.Status == JanSamadhan.Models.ComplaintStatus.InProgress;
-    var statusKey = isFixed ? "fixed" : (isInProgress ? "inprogress" : "pending");
-    var statusClass = isFixed ? "status-pill--fixed" : (isInProgress ? "status-pill--inprogress" : "status-pill--pending");
+    var statusStamp = isFixed ? "stamp--fixed" : (isInProgress ? "stamp--progress" : "stamp--reported");
+    var statusLabel = isFixed ? "Fixed" : (isInProgress ? "In field" : "Pending");
 
-    // Stepper State Logic (Matching Citizen Details)
-    var step2Complete = Model.Department != null || Model.DepartmentId != null || isInProgress || isFixed;
-    var step3Complete = isFixed || hasWorkPhoto;
-    var step3Active = isInProgress && !hasWorkPhoto;
-    var step4Complete = isFixed;
-
-    string techName = ViewBag.TechnicianName as string ?? "Field Operator";
-    string deptName = ViewBag.DepartmentName as string ?? (Model.Department?.Name ?? "Municipal Services");
+    string techName = ViewBag.TechnicianName as string ?? "Field technician";
+    string deptName = ViewBag.DepartmentName as string ?? (Model.Department?.Name ?? "Municipal department");
     int points = ViewBag.Points as int? ?? 0;
     string badgeLevel = ViewBag.BadgeLevel as string ?? "Bronze";
+
+    var hasCitizenPhoto = !string.IsNullOrWhiteSpace(Model.PhotoPath);
+    var beforePath = hasWorkPhoto ? workPhoto!.PhotoPath : (hasCitizenPhoto ? Model.PhotoPath! : string.Empty);
+    var beforeCaption = hasWorkPhoto
+        ? $"On-site · {workPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
+        : (hasCitizenPhoto ? "Reported reference" : "No photo yet");
+    var afterPath = hasFixedPhoto ? fixedPhoto!.PhotoPath : string.Empty;
+    var afterCaption = hasFixedPhoto
+        ? $"Fixed · {fixedPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
+        : "Needed";
+    var afterStamp = hasFixedPhoto ? "stamp--fixed" : "stamp--neutral";
+
+    var address = string.IsNullOrWhiteSpace(Model.Address) ? "Coordinates logged" : Model.Address;
+    var lat = Model.Latitude.ToString("F5", culture);
+    var lng = Model.Longitude.ToString("F5", culture);
+    var mapsUrl = $"https://www.google.com/maps/search/?api=1&query={lat},{lng}";
+
+    var proofReason = isFixed
+        ? "Fixed. Both proof photos on record."
+        : !hasWorkPhoto
+            ? "Take the before photo to enable Mark fixed."
+            : !hasFixedPhoto
+                ? "Take the after photo to enable Mark fixed."
+                : "Both photos on record. Tap Mark fixed.";
+    var canMarkFixed = !isFixed && hasWorkPhoto && hasFixedPhoto;
+
+    Func<DateTime, string> formatAge = createdAt =>
+    {
+        var span = DateTime.UtcNow - createdAt;
+        if (span.TotalDays >= 1) return $"{(int)span.TotalDays}d {span.Hours}h";
+        if (span.TotalHours >= 1) return $"{(int)span.TotalHours}h {span.Minutes}m";
+        return $"{Math.Max(1, (int)span.TotalMinutes)}m";
+    };
+    var ageLabel = isFixed
+        ? $"Fixed {(Model.UpdatedAt ?? Model.CreatedAt).ToLocalTime().ToString("d MMM", culture)}"
+        : $"Age {formatAge(Model.CreatedAt)}";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/complaints.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/complaint-details.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/technician-field.css" asp-append-version="true" />
 }
 
-<!-- Page Header & Actions -->
-<div class="details-page-header">
-    <div>
-        <nav class="details-breadcrumbs" aria-label="Breadcrumb">
-            <a href="/Technician/Dashboard"><i class="fas fa-arrow-left me-1" aria-hidden="true"></i>Tasks</a>
-            <span aria-hidden="true">&sol;</span>
-            <span class="text-dark fw-semibold" aria-current="page">Task #JS-@Model.ComplaintId</span>
-        </nav>
-        <div class="details-title-row">
-            <h1 class="details-title">Task #JS-@Model.ComplaintId: @Model.ProblemType</h1>
-            <span class="status-pill @statusClass fs-6">
-                @(Model.Status == JanSamadhan.Models.ComplaintStatus.InProgress ? "In Progress" : Model.Status.ToString())
-            </span>
-        </div>
-    </div>
+<div class="field-shell field-shell--detail @(isFixed ? "is-fixed" : "")"
+     data-field-detail
+     data-case-id="@Model.ComplaintId"
+     data-has-work="@(hasWorkPhoto.ToString().ToLowerInvariant())"
+     data-has-fixed="@(hasFixedPhoto.ToString().ToLowerInvariant())"
+     data-is-fixed="@(isFixed.ToString().ToLowerInvariant())">
+    <header class="field-topbar">
+        <div class="field-topbar__inner">
+            <a class="field-brand" href="/Technician/Dashboard" aria-label="JanSamadhan field record">
+                <span class="field-brand__mark" aria-hidden="true">JS</span>
+                <span class="field-brand__text">Field record</span>
+            </a>
 
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <a href="https://www.google.com/maps/search/?api=1&query=@Model.Latitude,@Model.Longitude" 
-           target="_blank" rel="noopener noreferrer" 
-           class="btn btn-outline-secondary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm" 
-           aria-label="Navigate to coordinates in Google Maps">
-            <i class="fas fa-location-arrow text-primary" aria-hidden="true"></i>
-            <span>Navigate</span>
-        </a>
-        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning rounded-pill px-3 py-2 fw-bold">
-            <i class="fas fa-award text-warning me-1" aria-hidden="true"></i>@points Pts &middot; @badgeLevel
-        </span>
-    </div>
-</div>
+            <nav class="field-desktop-nav" aria-label="Field workspace">
+                <a href="/Technician/Dashboard">Tasks</a>
+                <a href="/Technician/AvailableWork">Work pool</a>
+                <a href="/Technician/Scoreboard">Performance</a>
+            </nav>
 
-<!-- 1. 4-Stage Horizontal Resolution Stepper (Unified with Citizen Details) -->
-<section class="stepper-card" aria-label="Resolution Lifecycle Progress">
-    <div class="stepper-track">
-        <!-- Step 1: Reported -->
-        <div class="stepper-step is-complete">
-            <div class="stepper-node" aria-hidden="true">
-                <i class="fas fa-check"></i>
-            </div>
-            <span class="stepper-label">1. Reported</span>
-            <span class="stepper-sublabel">@Model.CreatedAt.ToLocalTime().ToString("MMM dd")</span>
-        </div>
-
-        <!-- Step 2: Routed to Dept -->
-        <div class="stepper-step @(step2Complete ? "is-complete" : "")">
-            <div class="stepper-node" aria-hidden="true">
-                @if (step2Complete)
-                {
-                    <i class="fas fa-check"></i>
-                }
-                else
-                {
-                    <span>2</span>
-                }
-            </div>
-            <span class="stepper-label">2. Routed</span>
-            <span class="stepper-sublabel">@deptName</span>
-        </div>
-
-        <!-- Step 3: On-Site Inspection -->
-        <div class="stepper-step @(step3Complete ? "is-complete" : (step3Active ? "is-active" : ""))">
-            <div class="stepper-node" aria-hidden="true">
-                @if (step3Complete)
-                {
-                    <i class="fas fa-check"></i>
-                }
-                else if (step3Active)
-                {
-                    <i class="fas fa-tools"></i>
-                }
-                else
-                {
-                    <span>3</span>
-                }
-            </div>
-            <span class="stepper-label">3. In Field</span>
-            <span class="stepper-sublabel">@(hasWorkPhoto ? "Photo Verified" : "Active")</span>
-        </div>
-
-        <!-- Step 4: Resolution & Verification -->
-        <div class="stepper-step @(step4Complete ? "is-complete" : "")">
-            <div class="stepper-node" aria-hidden="true">
-                @if (step4Complete)
-                {
-                    <i class="fas fa-check"></i>
-                }
-                else
-                {
-                    <span>4</span>
-                }
-            </div>
-            <span class="stepper-label">4. Resolved</span>
-            <span class="stepper-sublabel">@(isFixed ? "Closed & Proofed" : "Pending")</span>
-        </div>
-    </div>
-</section>
-
-<!-- Feedback Alert Banner -->
-<div id="screenAlert" class="alert d-none alert-dismissible fade show rounded-4 shadow-sm mb-4" role="alert">
-    <span id="screenAlertText"></span>
-    <button type="button" class="btn-close" onclick="$('#screenAlert').addClass('d-none')" aria-label="Close"></button>
-</div>
-
-<!-- 2. Photographic Verification Dossier -->
-<section class="mb-5" aria-label="Before and After Proof Gallery">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <div>
-            <h2 class="h5 fw-bold text-dark mb-0">Photographic Verification Dossier</h2>
-            <span class="text-muted small">Compare citizen reported defect against verified on-site field resolution</span>
-        </div>
-        <span class="text-muted small"><i class="fas fa-magnifying-glass me-1"></i>Tap any photo to zoom</span>
-    </div>
-
-    <div class="comparison-grid">
-        <!-- Stage 1: Before (Citizen Upload) -->
-        <div class="comparison-card">
-            <div class="comparison-card__header">
-                <span class="badge bg-dark text-white rounded-pill text-xs">1. Before (Reported)</span>
-                <span class="text-muted text-xs">@Model.CreatedAt.ToLocalTime().ToString("MMM dd")</span>
-            </div>
-            <div class="comparison-card__body" onclick="openLightbox('@(Model.PhotoPath ?? "")', 'Citizen Reported Issue')">
-                @if (!string.IsNullOrEmpty(Model.PhotoPath))
-                {
-                    <img src="@Model.PhotoPath" alt="Original citizen issue photo" loading="lazy" />
-                    <span class="comparison-zoom-hint"><i class="fas fa-magnifying-glass-plus"></i> Zoom</span>
-                }
-                else
-                {
-                    <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-4 text-center">
-                        <i class="fas fa-camera fa-2x mb-2 opacity-50"></i>
-                        <span class="small">No citizen photo attached</span>
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- Stage 2: In-Progress (Technician Active Work) -->
-        <div class="comparison-card">
-            <div class="comparison-card__header">
-                <span class="badge bg-warning text-dark rounded-pill text-xs">2. In Progress (Active)</span>
-                <span class="text-muted text-xs">@(hasWorkPhoto ? workPhoto!.UploadedAt.ToLocalTime().ToString("MMM dd") : "Pending")</span>
-            </div>
-            <div class="comparison-card__body" onclick="openLightbox('@(workPhoto?.PhotoPath ?? "")', 'Work In Progress Field Photo')">
-                @if (hasWorkPhoto)
-                {
-                    <img src="@workPhoto!.PhotoPath" alt="Work in progress proof photo" loading="lazy" />
-                    <span class="comparison-zoom-hint"><i class="fas fa-magnifying-glass-plus"></i> Zoom</span>
-                }
-                else
-                {
-                    <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-4 text-center">
-                        <i class="fas fa-tools fa-2x mb-2 opacity-50"></i>
-                        <span class="small">Upload step 1 proof below</span>
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- Stage 3: After (Fixed Resolution) -->
-        <div class="comparison-card">
-            <div class="comparison-card__header">
-                <span class="badge bg-success text-white rounded-pill text-xs">3. After (Fixed &amp; Resolved)</span>
-                <span class="text-muted text-xs">@(hasFixedPhoto ? fixedPhoto!.UploadedAt.ToLocalTime().ToString("MMM dd") : "Pending")</span>
-            </div>
-            <div class="comparison-card__body" onclick="openLightbox('@(fixedPhoto?.PhotoPath ?? "")', 'Fixed Resolution Photo')">
-                @if (hasFixedPhoto)
-                {
-                    <img src="@fixedPhoto!.PhotoPath" alt="Fixed resolution proof photo" loading="lazy" />
-                    <span class="comparison-zoom-hint"><i class="fas fa-magnifying-glass-plus"></i> Zoom</span>
-                }
-                else
-                {
-                    <div class="d-flex flex-column align-items-center justify-content-center h-100 text-muted p-4 text-center">
-                        <i class="fas fa-circle-check fa-2x mb-2 opacity-50"></i>
-                        <span class="small">Upload step 2 resolution below</span>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- 3. Dual Column: Incident Dossier & Proof-of-Work Actions -->
-<div class="row g-4 mb-5">
-    <!-- Left: Incident Information Dossier -->
-    <div class="col-lg-5">
-        <div class="card border rounded-4 shadow-sm bg-white p-4 mb-4">
-            <h2 class="h6 fw-bold text-dark mb-3 d-flex align-items-center gap-2">
-                <i class="fas fa-file-lines text-primary" aria-hidden="true"></i>
-                <span>Incident Dossier</span>
-            </h2>
-
-            <div class="mb-3">
-                <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Location Details</span>
-                <p class="fw-semibold text-dark mb-1">
-                    <i class="fas fa-location-dot text-danger me-1"></i>
-                    @(string.IsNullOrWhiteSpace(Model.Address) ? "Geo-coordinates logged" : Model.Address)
+            <div class="field-topbar__identity">
+                <p class="field-tech-name">@techName</p>
+                <p class="field-tech-meta">
+                    <span>@deptName</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span data-field-points>@points.ToString("N0", culture) pts</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span>@badgeLevel</span>
                 </p>
-                <div class="d-flex align-items-center justify-content-between pt-1">
-                    <small class="font-monospace text-muted">@Model.Latitude.ToString("F5"), @Model.Longitude.ToString("F5")</small>
-                    <a href="https://www.google.com/maps/search/?api=1&query=@Model.Latitude,@Model.Longitude" 
-                       target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none fw-semibold">
-                        View Map &rarr;
-                    </a>
-                </div>
             </div>
 
-            <div class="mb-3">
-                <span class="text-muted text-xs fw-bold text-uppercase d-block mb-1">Citizen Statement</span>
-                <div class="p-3 bg-light rounded-3 text-dark small" style="white-space: pre-wrap; overflow-wrap: anywhere;">
-                    @(string.IsNullOrWhiteSpace(Model.Description) ? "No detailed description entered." : Model.Description)
-                </div>
-            </div>
-
-            <div class="border-top pt-3 d-flex justify-content-between align-items-center text-muted small">
-                <span>Citizen: <strong class="text-dark">@(Model.User?.Name ?? "Anonymous")</strong></span>
-                <span>Logged: @Model.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</span>
+            <div class="field-topbar__tools">
+                <button type="button"
+                        class="field-icon-link"
+                        data-theme-toggle
+                        aria-pressed="false"
+                        aria-label="Switch to dark theme"
+                        title="Switch to dark theme"
+                        hidden>
+                    <i class="fas fa-moon" data-theme-icon="moon" aria-hidden="true"></i>
+                    <i class="fas fa-sun" data-theme-icon="sun" aria-hidden="true"></i>
+                </button>
+                <a class="field-icon-link" href="/Account/Profile" aria-label="Profile" title="Profile">
+                    <i class="fas fa-user" aria-hidden="true"></i>
+                </a>
+                <a class="field-icon-link" href="/Account/Logout" aria-label="Sign out" title="Sign out">
+                    <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                </a>
             </div>
         </div>
-    </div>
+    </header>
 
-    <!-- Right: Mobile Camera Proof-of-Work Action Steps -->
-    <div class="col-lg-7">
-        <!-- Step 1: Work In Progress Upload Card -->
-        <div class="card border rounded-4 shadow-sm bg-white mb-4 overflow-hidden">
-            <div class="card-header bg-warning bg-opacity-10 border-0 pt-3 px-4 d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0 text-dark fw-bold">
-                    <i class="fas fa-tools text-warning me-2" aria-hidden="true"></i>Step 1: On-Site Inspection Proof
-                </h2>
-                @if (hasWorkPhoto)
-                {
-                    <span class="badge bg-success rounded-pill px-3 py-1">
-                        <i class="fas fa-check me-1"></i> Verified
-                    </span>
-                }
+    <div class="field-main">
+        <a class="field-back" href="/Technician/Dashboard">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+            <span>My tasks</span>
+        </a>
+
+        <header class="field-page-head field-page-head--case">
+            <div>
+                <p class="field-kicker">Case #JS-@Model.ComplaintId</p>
+                <h1 class="field-page-title">@Model.ProblemType</h1>
+                <p class="field-page-sub field-page-sub--address">
+                    <i class="fas fa-location-dot" aria-hidden="true"></i>
+                    <span>@address</span>
+                </p>
             </div>
-            <div class="card-body p-4">
-                @if (hasWorkPhoto)
-                {
-                    <div class="p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 mb-3 d-flex align-items-center gap-3">
-                        <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
-                            <i class="fas fa-check"></i>
-                        </div>
-                        <div>
-                            <strong class="text-dark d-block">On-Site Attendance Confirmed</strong>
-                            <small class="text-muted">Proof photo logged on @workPhoto!.UploadedAt.ToLocalTime().ToString("MMM dd, hh:mm tt")</small>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill ms-auto" onclick="$('#workInProgressUploadZone').slideToggle(200)">
-                            Update Photo
-                        </button>
+            <div class="field-case-status">
+                <span class="stamp @statusStamp" data-case-status>@statusLabel</span>
+                <span class="field-case-age">@ageLabel</span>
+            </div>
+        </header>
+
+        <div class="field-detail-grid">
+            <section class="field-sheet field-brief" aria-labelledby="briefHeading">
+                <div class="field-sheet__head">
+                    <h2 class="field-sheet__title" id="briefHeading">Case brief</h2>
+                    <span class="field-sheet__meta">@Model.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", culture)</span>
+                </div>
+
+                <dl class="field-facts">
+                    <div class="field-facts__row">
+                        <dt>Reported by</dt>
+                        <dd>@(Model.User?.Name ?? "Anonymous")</dd>
                     </div>
-                }
-                else
+                    <div class="field-facts__row">
+                        <dt>Department</dt>
+                        <dd>@deptName</dd>
+                    </div>
+                    <div class="field-facts__row">
+                        <dt>Coordinates</dt>
+                        <dd class="field-mono">@lat, @lng</dd>
+                    </div>
+                </dl>
+
+                <div class="field-note">
+                    <h3 class="field-note__label">Citizen statement</h3>
+                    <p class="field-note__body">@(string.IsNullOrWhiteSpace(Model.Description) ? "No description provided." : Model.Description)</p>
+                </div>
+
+                @if (hasCitizenPhoto)
                 {
-                    <p class="text-muted small mb-3">Snap a photo with your mobile camera on site. This records your attendance and updates the ticket to <strong>In Progress</strong>.</p>
+                    <figure class="field-reference">
+                        <figcaption class="field-reference__cap">
+                            <span class="stamp stamp--reported">Reported</span>
+                            <span>Citizen photo</span>
+                        </figcaption>
+                        <img src="@Model.PhotoPath" alt="Citizen photo of the reported issue" loading="lazy" decoding="async" />
+                    </figure>
                 }
+            </section>
 
-                <div id="workInProgressUploadZone" style="@(hasWorkPhoto ? "display: none;" : "")">
-                    <form id="workInProgressForm" enctype="multipart/form-data">
-                        <input type="hidden" name="complaintId" value="@Model.ComplaintId" />
+            <section class="field-sheet field-proof" aria-labelledby="proofHeading">
+                <div class="field-sheet__head">
+                    <div>
+                        <h2 class="field-sheet__title" id="proofHeading">Proof pair</h2>
+                        <p class="field-sheet__sub">Two photos close the case.</p>
+                    </div>
+                </div>
 
-                        <!-- Mobile Direct Camera Zone -->
-                        <label class="camera-upload-card" for="workInProgressPhotoInput">
-                            <div class="camera-icon-badge">
-                                <i class="fas fa-camera"></i>
+                <div class="field-pair" id="proofPair" aria-live="polite">
+                    <figure class="field-proof-card" data-proof-card="before">
+                        <div class="field-proof-card__frame">
+                            <img id="beforePhotoImg"
+                                 class="field-proof-card__img @(string.IsNullOrEmpty(beforePath) ? "is-hidden" : "")"
+                                 src="@(string.IsNullOrEmpty(beforePath) ? null : beforePath)"
+                                 alt="Before repair photo"
+                                 decoding="async" />
+                            <div id="beforeEmpty" class="field-proof-card__empty @(string.IsNullOrEmpty(beforePath) ? "" : "is-hidden")">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span>No before photo yet</span>
                             </div>
-                            <span class="fw-bold text-dark d-block mb-1">Tap to Open Mobile Camera</span>
-                            <span class="text-muted small d-block">Snap live field photo or choose image</span>
-                            <input type="file" id="workInProgressPhotoInput" name="workInProgressPhoto" class="camera-upload-input" accept="image/*" capture="environment" required />
-                            <img id="workPreviewImg" class="camera-preview-thumb" alt="Work in progress preview" />
-                        </label>
-
-                        <button type="submit" class="dashboard-action-btn w-100 justify-content-center py-3" id="btnUploadWork" style="min-height: 48px;">
-                            <i class="fas fa-cloud-arrow-up"></i>
-                            <span>Submit &amp; Mark In Progress</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- Step 2: Fixed / Completion Upload Card -->
-        <div class="card border rounded-4 shadow-sm bg-white mb-4 overflow-hidden">
-            <div class="card-header bg-success bg-opacity-10 border-0 pt-3 px-4 d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0 text-dark fw-bold">
-                    <i class="fas fa-circle-check text-success me-2" aria-hidden="true"></i>Step 2: Completed Resolution Proof
-                </h2>
-                @if (isFixed || hasFixedPhoto)
-                {
-                    <span class="badge bg-success rounded-pill px-3 py-1">
-                        <i class="fas fa-check me-1"></i> Resolved (+10 Pts)
-                    </span>
-                }
-            </div>
-            <div class="card-body p-4">
-                @if (isFixed || hasFixedPhoto)
-                {
-                    <div class="p-3 bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 mb-3 d-flex align-items-center gap-3">
-                        <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
-                            <i class="fas fa-award"></i>
                         </div>
-                        <div>
-                            <strong class="text-dark d-block">Resolution Verified &amp; Signed Off</strong>
-                            <small class="text-muted">Final repair photo logged &middot; +10 points awarded to your rank</small>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill ms-auto" onclick="$('#fixedUploadZone').slideToggle(200)">
-                            Update Photo
-                        </button>
-                    </div>
-                }
-                else
-                {
-                    <p class="text-muted small mb-3">Snap the repaired defect photo. This closes the grievance, notifies the citizen, and awards you <strong>+10 Gamification Points</strong>!</p>
-                }
+                        <figcaption class="field-proof-card__cap">
+                            <span class="stamp stamp--reported">Before</span>
+                            <span class="field-proof-card__caption-text" id="beforeCaption">@beforeCaption</span>
+                        </figcaption>
+                    </figure>
 
-                <div id="fixedUploadZone" style="@(isFixed || hasFixedPhoto ? "display: none;" : "")">
-                    <form id="fixedForm" enctype="multipart/form-data">
-                        <input type="hidden" name="complaintId" value="@Model.ComplaintId" />
-
-                        <!-- Mobile Direct Camera Zone -->
-                        <label class="camera-upload-card" for="fixedPhotoInput">
-                            <div class="camera-icon-badge" style="background: var(--status-fixed-bg); color: var(--status-fixed-strong);">
-                                <i class="fas fa-circle-check"></i>
+                    <figure class="field-proof-card" data-proof-card="after">
+                        <div class="field-proof-card__frame">
+                            <img id="afterPhotoImg"
+                                 class="field-proof-card__img @(string.IsNullOrEmpty(afterPath) ? "is-hidden" : "")"
+                                 src="@(string.IsNullOrEmpty(afterPath) ? null : afterPath)"
+                                 alt="After repair photo"
+                                 decoding="async" />
+                            <div id="afterEmpty" class="field-proof-card__empty @(string.IsNullOrEmpty(afterPath) ? "" : "is-hidden")">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span>No after photo yet</span>
                             </div>
-                            <span class="fw-bold text-dark d-block mb-1">Snap Finished Repair Photo</span>
-                            <span class="text-muted small d-block">Direct camera capture for completion sign-off</span>
-                            <input type="file" id="fixedPhotoInput" name="fixedPhoto" class="camera-upload-input" accept="image/*" capture="environment" required />
-                            <img id="fixedPreviewImg" class="camera-preview-thumb" alt="Fixed repair preview" />
-                        </label>
-
-                        <button type="submit" class="btn btn-success w-100 py-3 rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2" id="btnUploadFixed" style="min-height: 48px;">
-                            <i class="fas fa-award"></i>
-                            <span>Complete Work &amp; Earn +10 Points</span>
-                        </button>
-                    </form>
+                        </div>
+                        <figcaption class="field-proof-card__cap">
+                            <span class="stamp @afterStamp" id="afterStamp">After</span>
+                            <span class="field-proof-card__caption-text" id="afterCaption">@afterCaption</span>
+                        </figcaption>
+                    </figure>
                 </div>
-            </div>
+
+                <div class="field-fixed-banner @(isFixed ? "" : "is-hidden")" id="fixedBanner" role="status">
+                    <span class="stamp stamp--fixed">Fixed</span>
+                    <span class="field-fixed-banner__text">Both proof photos are on record.</span>
+                </div>
+
+                <p class="field-proof-note is-hidden" id="stagedNote">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>After photo ready. Tap Mark fixed to close the case.</span>
+                </p>
+
+                <div class="field-capture-stack">
+                    @if (!isFixed && !hasWorkPhoto)
+                    {
+                        <div class="field-capture" id="beforeCapture" data-capture="before">
+                            <button type="button" class="btn field-capture__btn" id="takeBeforeBtn" aria-controls="beforePhotoInput">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span id="takeBeforeLabel">Take before photo</span>
+                            </button>
+                            <input type="file"
+                                   id="beforePhotoInput"
+                                   class="field-file-input"
+                                   accept="image/*"
+                                   capture="environment"
+                                   tabindex="-1"
+                                   aria-label="Take before photo with camera" />
+                            <p class="field-capture__hint">On-site before repair. Saved to the case right away.</p>
+                        </div>
+                    }
+
+                    @if (!isFixed && !hasFixedPhoto)
+                    {
+                        <div class="field-capture" id="afterCapture" data-capture="after">
+                            <button type="button" class="btn field-capture__btn" id="takeAfterBtn" aria-controls="afterPhotoInput">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span id="takeAfterLabel">Take after photo</span>
+                            </button>
+                            <input type="file"
+                                   id="afterPhotoInput"
+                                   class="field-file-input"
+                                   accept="image/*"
+                                   capture="environment"
+                                   tabindex="-1"
+                                   aria-label="Take after photo with camera" />
+                            <p class="field-capture__hint" id="afterHint">Kept on this device until you tap Mark fixed.</p>
+                        </div>
+                    }
+                </div>
+
+                <p class="field-alert" id="proofAlert" role="alert" hidden></p>
+            </section>
         </div>
     </div>
-</div>
 
-<!-- Lightbox Modal for Photo Inspection -->
-<div class="modal fade" id="lightboxModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-dark border-0 rounded-4 overflow-hidden">
-            <div class="modal-header border-0 pb-0 justify-content-between">
-                <span class="text-white small fw-semibold" id="lightboxTitle">Inspection Photo</span>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-3 text-center">
-                <img src="" id="lightboxImg" class="img-fluid rounded-3" style="max-height: 75vh; object-fit: contain;" alt="Full-resolution photo" />
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- On-Screen Success Modal -->
-<div class="modal fade" id="onScreenSuccessModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
-        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden text-center p-4">
-            <div class="modal-body p-0">
-                <div class="mb-3">
-                    <div id="modalIconContainer" class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 72px; height: 72px; background: var(--fixed-bg);">
-                        <i id="modalIcon" class="fas fa-check-circle fa-3x text-success"></i>
-                    </div>
-                </div>
-
-                <h3 id="modalTitle" class="fw-bold text-dark mb-2">Resolution Logged</h3>
-                <p id="modalMessage" class="text-muted mb-4 px-2">Work proof recorded successfully.</p>
-
-                <div id="modalPointsBadge" class="mb-4 d-none">
-                    <span class="badge bg-warning bg-opacity-25 text-dark rounded-pill px-3 py-2 fw-bold fs-6 border border-warning">
-                        <i class="fas fa-star text-warning me-1"></i> +10 Points Added to Leaderboard!
-                    </span>
-                </div>
-
-                <button type="button" class="btn btn-dark w-100 py-3 rounded-pill fw-bold shadow-sm" onclick="location.reload()" style="min-height: 44px;">
-                    Continue
+    <div class="field-action-bar" role="region" aria-label="Case actions">
+        <div class="field-action-bar__inner">
+            <p class="field-action-bar__reason" id="markFixedReason">@proofReason</p>
+            <div class="field-action-bar__buttons">
+                <a class="btn btn--secondary field-action-bar__nav"
+                   href="@mapsUrl"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   aria-label="Open location in Google Maps">
+                    <i class="fas fa-location-arrow" aria-hidden="true"></i>
+                    <span>Navigate</span>
+                </a>
+                <button type="button"
+                        class="btn btn--primary field-action-bar__mark"
+                        id="btnMarkFixed"
+                        disabled="@(!canMarkFixed)"
+                        aria-describedby="markFixedReason">
+                    <span id="btnMarkFixedLabel">Mark fixed</span>
                 </button>
             </div>
         </div>
@@ -415,135 +300,279 @@
 
 @section Scripts {
 <script>
-    // 1. Lightbox Inspection
-    function openLightbox(url, title) {
-        if (!url) return;
-        $('#lightboxImg').attr('src', url);
-        $('#lightboxTitle').text(title || 'Field Photo');
-        const modal = new bootstrap.Modal(document.getElementById('lightboxModal'));
-        modal.show();
-    }
+    document.body.classList.add('field-page-detail');
 
-    // 2. Inline Feedback Modal
-    function showOnScreenModal(title, message, isFixed) {
-        $('#modalTitle').text(title);
-        $('#modalMessage').text(message);
+    (function () {
+        'use strict';
 
-        if (isFixed) {
-            $('#modalIconContainer').css('background', 'var(--fixed-bg)');
-            $('#modalIcon').attr('class', 'fas fa-award fa-3x text-success');
-            $('#modalPointsBadge').removeClass('d-none');
-        } else {
-            $('#modalIconContainer').css('background', 'var(--progress-bg)');
-            $('#modalIcon').attr('class', 'fas fa-tools fa-3x text-warning');
-            $('#modalPointsBadge').addClass('d-none');
+        var shell = document.querySelector('[data-field-detail]');
+        if (!shell) { return; }
+
+        var complaintId = shell.getAttribute('data-case-id');
+        var hasWork = shell.getAttribute('data-has-work') === 'true';
+        var hasFixed = shell.getAttribute('data-has-fixed') === 'true';
+        var isFixed = shell.getAttribute('data-is-fixed') === 'true';
+
+        var beforeInput = document.getElementById('beforePhotoInput');
+        var afterInput = document.getElementById('afterPhotoInput');
+        var takeBeforeBtn = document.getElementById('takeBeforeBtn');
+        var takeBeforeLabel = document.getElementById('takeBeforeLabel');
+        var takeAfterBtn = document.getElementById('takeAfterBtn');
+        var takeAfterLabel = document.getElementById('takeAfterLabel');
+        var beforeImg = document.getElementById('beforePhotoImg');
+        var beforeEmpty = document.getElementById('beforeEmpty');
+        var beforeCaption = document.getElementById('beforeCaption');
+        var afterImg = document.getElementById('afterPhotoImg');
+        var afterEmpty = document.getElementById('afterEmpty');
+        var afterCaption = document.getElementById('afterCaption');
+        var afterStamp = document.getElementById('afterStamp');
+        var fixedBanner = document.getElementById('fixedBanner');
+        var stagedNote = document.getElementById('stagedNote');
+        var alertEl = document.getElementById('proofAlert');
+        var markBtn = document.getElementById('btnMarkFixed');
+        var markLabel = document.getElementById('btnMarkFixedLabel');
+        var reasonEl = document.getElementById('markFixedReason');
+
+        var stagedFile = null;
+        var stagedUrl = null;
+        var beforeBusy = false;
+        var submitBusy = false;
+
+        function csrfToken() {
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? meta.getAttribute('content') || '' : '';
         }
 
-        const modal = new bootstrap.Modal(document.getElementById('onScreenSuccessModal'), {
-            backdrop: 'static'
-        });
-        modal.show();
-    }
-
-    function showInlineError(message) {
-        $('#screenAlertText').html('<i class="fas fa-exclamation-triangle me-2"></i>' + message);
-        $('#screenAlert').removeClass('d-none alert-success').addClass('alert-danger');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    // 3. Instant Live Image Preview on Mobile Capture
-    function handleImagePreview(input, imgElement) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                $(imgElement).attr('src', e.target.result).show();
-            };
-            reader.readAsDataURL(input.files[0]);
+        function postForm(url, formData) {
+            return fetch(url, {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': csrfToken()
+                }
+            });
         }
-    }
 
-    $(document).ready(function () {
-        $('#workInProgressPhotoInput').on('change', function () {
-            handleImagePreview(this, '#workPreviewImg');
-        });
+        function notify(message, type) {
+            if (window.showToast) { window.showToast(message, type); }
+        }
 
-        $('#fixedPhotoInput').on('change', function () {
-            handleImagePreview(this, '#fixedPreviewImg');
-        });
+        function showAlert(message) {
+            if (!alertEl) { return; }
+            alertEl.textContent = message;
+            alertEl.hidden = false;
+        }
 
-        // Form 1: Work In Progress Upload
-        $('#workInProgressForm').on('submit', function (e) {
-            e.preventDefault();
-            const file = $('#workInProgressPhotoInput')[0].files[0];
-            if (!file) {
-                showInlineError('Please snap or select an In-Progress photo first.');
-                return;
+        function clearAlert() {
+            if (!alertEl) { return; }
+            alertEl.textContent = '';
+            alertEl.hidden = true;
+        }
+
+        function setImageVisible(img, empty, src, alt) {
+            if (!img || !empty) { return; }
+            if (src) {
+                img.src = src;
+                if (alt) { img.alt = alt; }
+                img.classList.remove('is-hidden');
+                empty.classList.add('is-hidden');
+            } else {
+                img.removeAttribute('src');
+                img.classList.add('is-hidden');
+                empty.classList.remove('is-hidden');
+            }
+        }
+
+        function updateGate() {
+            var reasonText;
+            var canMark = false;
+
+            if (isFixed) {
+                reasonText = 'Fixed. Both proof photos on record.';
+            } else if (!hasWork) {
+                reasonText = 'Take the before photo to enable Mark fixed.';
+            } else if (!hasFixed && !stagedFile) {
+                reasonText = 'Take the after photo to enable Mark fixed.';
+            } else if (hasFixed && !stagedFile) {
+                reasonText = 'Both photos on record. Tap Mark fixed.';
+                canMark = true;
+            } else {
+                reasonText = 'Both photos ready. Tap Mark fixed.';
+                canMark = true;
             }
 
-            const formData = new FormData();
-            formData.append('complaintId', '@Model.ComplaintId');
-            formData.append('workInProgressPhoto', file);
+            if (reasonEl) { reasonEl.textContent = reasonText; }
+            if (markBtn) { markBtn.disabled = !canMark || submitBusy; }
+            if (markLabel) { markLabel.textContent = submitBusy ? 'Saving...' : 'Mark fixed'; }
+        }
 
-            const btn = $('#btnUploadWork');
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span> Uploading Proof...');
+        function completeFix() {
+            isFixed = true;
+            hasFixed = true;
+            shell.setAttribute('data-is-fixed', 'true');
+            shell.setAttribute('data-has-fixed', 'true');
+            shell.classList.add('is-fixed');
 
-            $.ajax({
-                url: '/Technician/UploadPhotos',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function (res) {
-                    if (res.success) {
-                        showOnScreenModal('Work Marked In Progress!', res.message || 'On-site photo uploaded successfully.', false);
-                    } else {
-                        showInlineError(res.message);
-                        btn.prop('disabled', false).html('<i class="fas fa-cloud-arrow-up"></i> <span>Submit &amp; Mark In Progress</span>');
-                    }
-                },
-                error: function () {
-                    showInlineError('Server error uploading photo. Please try again.');
-                    btn.prop('disabled', false).html('<i class="fas fa-cloud-arrow-up"></i> <span>Submit &amp; Mark In Progress</span>');
-                }
-            });
-        });
-
-        // Form 2: Fixed Issue Upload
-        $('#fixedForm').on('submit', function (e) {
-            e.preventDefault();
-            const file = $('#fixedPhotoInput')[0].files[0];
-            if (!file) {
-                showInlineError('Please snap or select a Fixed resolution photo first.');
-                return;
+            var statusStamps = document.querySelectorAll('[data-case-status]');
+            for (var i = 0; i < statusStamps.length; i++) {
+                statusStamps[i].className = 'stamp stamp--fixed';
+                statusStamps[i].textContent = 'Fixed';
             }
 
-            const formData = new FormData();
-            formData.append('complaintId', '@Model.ComplaintId');
-            formData.append('fixedPhoto', file);
+            if (fixedBanner) { fixedBanner.classList.remove('is-hidden'); }
+            if (afterStamp) {
+                afterStamp.className = 'stamp stamp--fixed';
+                afterStamp.textContent = 'After';
+            }
+            if (afterCaption) { afterCaption.textContent = 'Fixed · just now'; }
+            if (stagedNote) { stagedNote.classList.add('is-hidden'); }
 
-            const btn = $('#btnUploadFixed');
-            btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span> Uploading Resolution...');
+            var captures = document.querySelectorAll('[data-capture]');
+            for (var j = 0; j < captures.length; j++) {
+                captures[j].hidden = true;
+            }
 
-            $.ajax({
-                url: '/Technician/UploadPhotos',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function (res) {
-                    if (res.success) {
-                        showOnScreenModal('Grievance Resolved &amp; Fixed!', res.message || 'Work marked as Fixed with completion photo! You earned 10 points.', true);
-                    } else {
-                        showInlineError(res.message);
-                        btn.prop('disabled', false).html('<i class="fas fa-award"></i> <span>Complete Work &amp; Earn +10 Points</span>');
-                    }
-                },
-                error: function () {
-                    showInlineError('Server error uploading photo. Please try again.');
-                    btn.prop('disabled', false).html('<i class="fas fa-award"></i> <span>Complete Work &amp; Earn +10 Points</span>');
-                }
+            updateGate();
+            notify('Fixed. +10 points earned.', 'success');
+        }
+
+        function readJson(response) {
+            return response.json().catch(function () {
+                return { success: false, message: 'Unexpected server response.' };
+            }).then(function (data) {
+                return { ok: response.ok, data: data };
             });
-        });
-    });
+        }
+
+        if (markBtn) {
+            markBtn.addEventListener('click', function () {
+                if (markBtn.disabled || submitBusy || isFixed) { return; }
+
+                clearAlert();
+                submitBusy = true;
+                updateGate();
+                if (markBtn) {
+                    markBtn.setAttribute('aria-busy', 'true');
+                }
+
+                var request;
+                if (stagedFile) {
+                    var formData = new FormData();
+                    formData.append('complaintId', complaintId);
+                    formData.append('fixedPhoto', stagedFile);
+                    request = postForm('/Technician/UploadPhotos', formData);
+                } else if (hasFixed) {
+                    request = fetch('/Technician/MarkAsFixed?complaintId=' + encodeURIComponent(complaintId), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrfToken()
+                        }
+                    });
+                } else {
+                    submitBusy = false;
+                    updateGate();
+                    return;
+                }
+
+                request.then(readJson)
+                    .then(function (result) {
+                        if (!result.ok || !result.data || !result.data.success) {
+                            throw new Error((result.data && result.data.message) || 'Could not mark this case fixed.');
+                        }
+                        submitBusy = false;
+                        if (markBtn) { markBtn.removeAttribute('aria-busy'); }
+                        completeFix();
+                    })
+                    .catch(function (error) {
+                        submitBusy = false;
+                        if (markBtn) { markBtn.removeAttribute('aria-busy'); }
+                        showAlert((error && error.message) || 'Could not mark this case fixed. Try again.');
+                        updateGate();
+                    });
+            });
+        }
+
+        if (beforeInput) {
+            beforeInput.addEventListener('change', function () {
+                var file = beforeInput.files && beforeInput.files[0];
+                if (!file || beforeBusy) { return; }
+
+                clearAlert();
+                beforeBusy = true;
+                if (takeBeforeBtn) { takeBeforeBtn.disabled = true; }
+                if (takeBeforeLabel) { takeBeforeLabel.textContent = 'Saving before photo...'; }
+
+                var formData = new FormData();
+                formData.append('complaintId', complaintId);
+                formData.append('workInProgressPhoto', file);
+
+                fetch('/Technician/UploadPhotos', {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken()
+                    }
+                })
+                    .then(readJson)
+                    .then(function (result) {
+                        if (!result.ok || !result.data || !result.data.success) {
+                            throw new Error((result.data && result.data.message) || 'Could not save the before photo.');
+                        }
+
+                        hasWork = true;
+                        shell.setAttribute('data-has-work', 'true');
+                        setImageVisible(beforeImg, beforeEmpty, URL.createObjectURL(file), 'Before repair photo');
+                        if (beforeCaption) { beforeCaption.textContent = 'On-site · just now'; }
+
+                        var beforeCapture = document.getElementById('beforeCapture');
+                        if (beforeCapture) { beforeCapture.hidden = true; }
+
+                        notify('Before photo saved.', 'success');
+                        updateGate();
+                    })
+                    .catch(function (error) {
+                        if (takeBeforeBtn) { takeBeforeBtn.disabled = false; }
+                        if (takeBeforeLabel) { takeBeforeLabel.textContent = 'Take before photo'; }
+                        showAlert((error && error.message) || 'Could not save the before photo. Try again.');
+                    })
+                    .finally(function () {
+                        beforeBusy = false;
+                        beforeInput.value = '';
+                    });
+            });
+        }
+
+        if (afterInput) {
+            afterInput.addEventListener('change', function () {
+                var file = afterInput.files && afterInput.files[0];
+                if (!file) { return; }
+
+                clearAlert();
+                if (stagedUrl) { URL.revokeObjectURL(stagedUrl); }
+                stagedFile = file;
+                stagedUrl = URL.createObjectURL(file);
+
+                setImageVisible(afterImg, afterEmpty, stagedUrl, 'After repair photo preview');
+                if (afterCaption) { afterCaption.textContent = 'Ready · not saved yet'; }
+                if (afterStamp) {
+                    afterStamp.className = 'stamp stamp--neutral';
+                    afterStamp.textContent = 'After';
+                }
+                if (stagedNote) { stagedNote.classList.remove('is-hidden'); }
+                if (takeAfterLabel) { takeAfterLabel.textContent = 'Retake after photo'; }
+                if (takeAfterBtn) { takeAfterBtn.disabled = false; }
+
+                updateGate();
+            });
+        }
+
+        updateGate();
+    })();
 </script>
 }
