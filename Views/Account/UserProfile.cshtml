@@ -1,13 +1,40 @@
 ﻿@model JanSamadhan.Models.User
-<h2>My Profile</h2>
-<div class="card">
-    <div class="card-body">
-        <h5 class="card-title">@Model.Name</h5>
-        <p class="card-text">Email: @Model.Email</p>
-        <p class="card-text">Points: <strong>@Model.Points</strong></p>
-        <p class="card-text">Badge: <span class="badge bg-primary">@Model.BadgeLevel</span></p>
+@{
+    ViewData["Title"] = "My profile - JanSamadhan";
+}
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Citizen account</p>
+        <h1 class="page-header__title">My profile</h1>
+        <p class="page-header__sub">The identity and civic record attached to the cases you report.</p>
     </div>
-    <div class="card-footer">
-        <a class="btn btn-outline-primary" href="/Complaint">View My Complaints</a>
+    <div class="page-header__actions">
+        <a class="btn btn--primary" href="/Complaint">View my cases</a>
     </div>
-</div>
+</header>
+
+<section class="profile-sheet" aria-labelledby="profileDetailsHeading">
+    <h2 class="profile-sheet__title" id="profileDetailsHeading">Account record</h2>
+    <div class="ledger profile-ledger">
+        <dl class="profile-field">
+            <dt>Name</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Name) ? "Not recorded" : Model.Name)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Email</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Email) ? "Not recorded" : Model.Email)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Points</dt>
+            <dd>@((Model?.Points ?? 0).ToString("N0", System.Globalization.CultureInfo.InvariantCulture))</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Badge</dt>
+            <dd><span class="stamp stamp--neutral">@(string.IsNullOrWhiteSpace(Model?.BadgeLevel) ? "Unranked" : Model.BadgeLevel)</span></dd>
+        </dl>
+    </div>
+    <div class="profile-actions">
+        <a class="btn btn--secondary" href="/Badge">Badge record</a>
+        <a class="btn btn--ghost" href="/Home/Scoreboard">Citizen scoreboard</a>
+    </div>
+</section>

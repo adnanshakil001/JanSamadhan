@@ -1,5 +1,16 @@
-<div class="alert alert-danger">
-    Access denied.
+@{
+    ViewData["Title"] = "Access denied - JanSamadhan";
+}
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">403 / Access</p>
+        <h1 class="page-header__title">Access denied</h1>
+        <p class="page-header__sub">This account cannot open the page you requested.</p>
+    </div>
+</header>
+
+<div class="state-panel state-panel--error" role="alert">
+    <p class="state-panel__title">Your role does not cover this area.</p>
+    <p class="state-panel__text">Sign in with the account that owns this workspace, or return to the public record.</p>
+    <a class="btn btn--primary" href="/">Back to home</a>
 </div>
-
-

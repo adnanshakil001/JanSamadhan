@@ -1,14 +1,40 @@
 ﻿@model JanSamadhan.Models.User
-<h2>Technician Profile</h2>
-<div class="card">
-    <div class="card-body">
-        <h5 class="card-title">@Model.Name</h5>
-        <p class="card-text">Email: @Model.Email</p>
-        <p class="card-text">Role: <span class="badge bg-info">Technician</span></p>
-        <p class="card-text">Department: @(Model.Department?.Name ?? "Not Assigned")</p>
+@{
+    ViewData["Title"] = "Technician profile - JanSamadhan";
+}
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Field account</p>
+        <h1 class="page-header__title">Technician profile</h1>
+        <p class="page-header__sub">The crew identity that claims work and records completion proof.</p>
     </div>
-    <div class="card-footer">
-        <a class="btn btn-outline-primary" href="/Technician/Dashboard">Technician Dashboard</a>
-        <a class="btn btn-outline-secondary" href="/Technician/Scoreboard">Scoreboard</a>
+    <div class="page-header__actions">
+        <a class="btn btn--primary" href="/Technician/Dashboard">Technician dashboard</a>
     </div>
-</div>
+</header>
+
+<section class="profile-sheet" aria-labelledby="profileDetailsHeading">
+    <h2 class="profile-sheet__title" id="profileDetailsHeading">Account record</h2>
+    <div class="ledger profile-ledger">
+        <dl class="profile-field">
+            <dt>Name</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Name) ? "Not recorded" : Model.Name)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Email</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Email) ? "Not recorded" : Model.Email)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Role</dt>
+            <dd><span class="stamp stamp--progress">Technician</span></dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Department</dt>
+            <dd>@(Model?.Department?.Name ?? "Not assigned")</dd>
+        </dl>
+    </div>
+    <div class="profile-actions">
+        <a class="btn btn--secondary" href="/Technician/Scoreboard">Crew scoreboard</a>
+        <a class="btn btn--ghost" href="/Technician/AvailableWork">Available work</a>
+    </div>
+</section>

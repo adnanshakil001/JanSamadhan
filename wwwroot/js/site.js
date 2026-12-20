@@ -111,8 +111,29 @@
         return div.innerHTML;
     }
 
+    // Leaflet builds zoom/popup controls as anchors with href="#".
+    // Point them at the map container (a real in-page target) so they are
+    // never dead links while keeping native keyboard activation.
+    function normalizeMapControlLinks(root) {
+        (root || document).querySelectorAll('.leaflet-container a[href="#"]').forEach(function (link) {
+            var container = link.closest('.leaflet-container');
+            var target = container && container.id ? container.id : 'main-content';
+            link.setAttribute('href', '#' + target);
+        });
+    }
+
     // Initialize global listeners on DOM ready
     document.addEventListener('DOMContentLoaded', function () {
+        normalizeMapControlLinks(document);
+        if (window.MutationObserver) {
+            new MutationObserver(function (mutations) {
+                mutations.forEach(function (m) {
+                    m.addedNodes.forEach(function (node) {
+                        if (node.nodeType === 1) normalizeMapControlLinks(node);
+                    });
+                });
+            }).observe(document.body, { childList: true, subtree: true });
+        }
         // Automatically convert any unhandled TempData alerts into toasts
         const alerts = document.querySelectorAll('.alert[data-auto-toast]');
         alerts.forEach(function (alert) {

@@ -307,7 +307,12 @@
             </form>
 
             <div id="commentsList" class="case-timeline" aria-live="polite">
-                <p class="case-empty">Loading timeline…</p>
+                <div class="case-timeline__skeleton" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+                <span class="visually-hidden">Loading timeline.</span>
             </div>
         </section>
     </div>
@@ -475,33 +480,39 @@
         <img id="adminLightboxImg" src="" alt="Full-resolution evidence" />
     </div>
     <div class="case-lightbox__foot">
-        <a id="adminLightboxLink" href="#" target="_blank" rel="noopener noreferrer">
+        <button type="button" id="adminLightboxOpen" class="case-lightbox__open">
             <span>Open original</span>
             <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
-        </a>
+        </button>
     </div>
 </dialog>
 
 @section Scripts {
 <script>
+    let lightboxUrl = '';
     function openLightbox(url, title) {
         if (!url) return;
         const dialog = document.getElementById('adminLightbox');
         const img = document.getElementById('adminLightboxImg');
-        const link = document.getElementById('adminLightboxLink');
         const heading = document.getElementById('adminLightboxTitle');
         if (!dialog || typeof dialog.showModal !== 'function') {
             window.open(url, '_blank', 'noopener');
             return;
         }
+        lightboxUrl = url;
         img.src = url;
         img.alt = title || 'Full-resolution evidence';
-        link.href = url;
         heading.textContent = title || 'Photo';
         dialog.showModal();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        const openOriginal = document.getElementById('adminLightboxOpen');
+        if (openOriginal) {
+            openOriginal.addEventListener('click', function () {
+                if (lightboxUrl) window.open(lightboxUrl, '_blank', 'noopener');
+            });
+        }
         const dialog = document.getElementById('adminLightbox');
         if (dialog) {
             const closeBtn = dialog.querySelector('[data-lightbox-close]');
@@ -566,7 +577,12 @@
         popup.appendChild(popupTitle);
         popup.appendChild(popupAddress);
 
-        L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(popup).openPopup();
+        var caseMarker = L.marker([lat, lng], { icon: pinIcon, title: 'Case location' }).addTo(map).bindPopup(popup).openPopup();
+        var caseMarkerEl = caseMarker.getElement();
+        if (caseMarkerEl) {
+            caseMarkerEl.setAttribute('aria-label', 'Case location');
+            caseMarkerEl.setAttribute('title', 'Case location');
+        }
 
         window.setTimeout(function () { map.invalidateSize(); }, 250);
         window.addEventListener('resize', function () { map.invalidateSize(); });

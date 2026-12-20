@@ -56,8 +56,10 @@ a {
   text-underline-offset: 0.16em;
 }
 
-a:hover {
-  color: var(--vermilion-hover);
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--vermilion-hover);
+  }
 }
 
 button {
@@ -66,8 +68,8 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--vermilion);
-  outline-offset: 3px;
+  outline: 3px solid var(--vermilion);
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -168,8 +170,10 @@ footer h2 {
   text-decoration: none;
 }
 
-.brand:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover {
+    color: var(--ink);
+  }
 }
 
 .brand__mark {
@@ -213,12 +217,20 @@ footer h2 {
   text-decoration: none;
 }
 
-.site-nav a:hover,
 .site-nav a:focus-visible {
   color: var(--ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.3em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .site-nav a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+  }
 }
 
 .site-actions {
@@ -245,10 +257,12 @@ footer h2 {
   white-space: nowrap;
 }
 
-.site-actions__signin:hover {
-  color: var(--vermilion);
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
+@media (hover: hover) and (pointer: fine) {
+  .site-actions__signin:hover {
+    color: var(--vermilion);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
 }
 
 /* Buttons */
@@ -278,10 +292,12 @@ footer h2 {
   color: var(--paper-raised);
 }
 
-.btn--primary:hover {
-  background: var(--vermilion-hover);
-  border-color: var(--vermilion-hover);
-  color: var(--paper-raised);
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:hover {
+    background: var(--vermilion-hover);
+    border-color: var(--vermilion-hover);
+    color: var(--paper-raised);
+  }
 }
 
 .btn--paper {
@@ -290,10 +306,12 @@ footer h2 {
   color: var(--ink-section);
 }
 
-.btn--paper:hover {
-  background: var(--paper-deep);
-  border-color: var(--paper-deep);
-  color: var(--ink-section);
+@media (hover: hover) and (pointer: fine) {
+  .btn--paper:hover {
+    background: var(--paper-deep);
+    border-color: var(--paper-deep);
+    color: var(--ink-section);
+  }
 }
 
 .btn--ghost-inverse {
@@ -302,9 +320,11 @@ footer h2 {
   color: var(--paper-on-ink);
 }
 
-.btn--ghost-inverse:hover {
-  background: var(--on-ink-soft);
-  color: var(--paper-on-ink);
+@media (hover: hover) and (pointer: fine) {
+  .btn--ghost-inverse:hover {
+    background: var(--on-ink-soft);
+    color: var(--paper-on-ink);
+  }
 }
 
 .text-link {
@@ -318,10 +338,12 @@ footer h2 {
   text-decoration: none;
 }
 
-.text-link:hover {
-  color: var(--vermilion-hover);
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+@media (hover: hover) and (pointer: fine) {
+  .text-link:hover {
+    color: var(--vermilion-hover);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
 }
 
 .text-link__arrow {
@@ -350,9 +372,11 @@ footer h2 {
   display: none;
 }
 
-.theme-toggle:hover,
-.menu-trigger:hover {
-  background: var(--paper-deep);
+@media (hover: hover) and (pointer: fine) {
+  .theme-toggle:hover,
+  .menu-trigger:hover {
+    background: var(--paper-deep);
+  }
 }
 
 .theme-toggle svg,
@@ -1300,9 +1324,14 @@ footer h2 {
   transition: background-color 120ms linear, box-shadow 120ms linear;
 }
 
-.case-row:hover,
 .case-row:focus-visible {
   background: var(--paper-deep);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .case-row:hover {
+    background: var(--paper-deep);
+  }
 }
 
 .case-row[aria-current="true"] {
@@ -1860,8 +1889,10 @@ footer h2 {
   content: "\2212";
 }
 
-.faq-item summary:hover {
-  color: var(--vermilion);
+@media (hover: hover) and (pointer: fine) {
+  .faq-item summary:hover {
+    color: var(--vermilion);
+  }
 }
 
 .faq-item__answer {
@@ -1977,9 +2008,11 @@ footer h2 {
   text-underline-offset: 0.2em;
 }
 
-.cta-band__note a:hover {
-  color: var(--paper-on-ink);
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .cta-band__note a:hover {
+    color: var(--paper-on-ink);
+    text-decoration-thickness: 2px;
+  }
 }
 
 .cta-band__mark {
@@ -2047,10 +2080,12 @@ footer h2 {
   text-decoration: none;
 }
 
-.landing-footer__col a:hover {
-  color: var(--vermilion);
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
+@media (hover: hover) and (pointer: fine) {
+  .landing-footer__col a:hover {
+    color: var(--vermilion);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
 }
 
 .landing-footer__bottom {
@@ -2077,9 +2112,11 @@ footer h2 {
   text-decoration: none;
 }
 
-.landing-footer__bottom a:hover {
-  color: var(--vermilion);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .landing-footer__bottom a:hover {
+    color: var(--vermilion);
+    text-decoration: underline;
+  }
 }
 
 .landing-footer__legend {

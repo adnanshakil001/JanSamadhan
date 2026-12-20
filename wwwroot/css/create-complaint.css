@@ -299,8 +299,7 @@
   overflow: hidden;
 }
 
-.map-canvas .leaflet-bar a,
-.map-canvas .leaflet-bar a:hover {
+.map-canvas .leaflet-bar a {
   width: 32px;
   height: 32px;
   line-height: 32px;
@@ -311,9 +310,24 @@
   font-size: 16px;
 }
 
-.map-canvas .leaflet-bar a:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .map-canvas .leaflet-bar a:hover {
+    width: 32px;
+    height: 32px;
+    line-height: 32px;
+    border-bottom-color: var(--rule);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 16px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .map-canvas .leaflet-bar a:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 /* Custom pin: 16px square, 2px paper border, vermilion fill, 32px hit area */
@@ -373,8 +387,10 @@
   flex: none;
 }
 
-.map-locate:hover {
-  background: var(--paper-deep);
+@media (hover: hover) and (pointer: fine) {
+  .map-locate:hover {
+    background: var(--paper-deep);
+  }
 }
 
 @media (max-width: 575.98px) {
@@ -517,10 +533,16 @@
               background-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.photo-dropzone:hover,
 .photo-dropzone.is-dragover {
   border-color: var(--vermilion);
   background: var(--vermilion-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-dropzone:hover {
+    border-color: var(--vermilion);
+    background: var(--vermilion-soft);
+  }
 }
 
 .photo-dropzone:focus-visible {
@@ -618,9 +640,11 @@
   cursor: pointer;
 }
 
-.photo-preview__remove:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .photo-preview__remove:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 /* --------------------------------------------------------------------------

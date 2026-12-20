@@ -1,14 +1,40 @@
 ﻿@model JanSamadhan.Models.Admin
-<h2>Admin Profile</h2>
-<div class="card">
-    <div class="card-body">
-        <h5 class="card-title">@Model.Name</h5>
-        <p class="card-text">Email: @Model.Email</p>
-        <p class="card-text">Role: <span class="badge bg-danger">Admin</span></p>
-        <p class="card-text">Admin ID: @Model.AdminId</p>
+@{
+    ViewData["Title"] = "Admin profile - JanSamadhan";
+}
+<header class="page-header">
+    <div class="page-header__main">
+        <p class="page-header__meta">Administrator account</p>
+        <h1 class="page-header__title">Admin profile</h1>
+        <p class="page-header__sub">The administrator identity used for case routing and crew management.</p>
     </div>
-    <div class="card-footer">
-        <a class="btn btn-outline-primary" href="/Admin">Admin Dashboard</a>
-        <a class="btn btn-outline-secondary" href="/Role">Manage Roles</a>
+    <div class="page-header__actions">
+        <a class="btn btn--primary" href="/Admin">Admin dashboard</a>
     </div>
-</div>
+</header>
+
+<section class="profile-sheet" aria-labelledby="profileDetailsHeading">
+    <h2 class="profile-sheet__title" id="profileDetailsHeading">Account record</h2>
+    <div class="ledger profile-ledger">
+        <dl class="profile-field">
+            <dt>Name</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Name) ? "Not recorded" : Model.Name)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Email</dt>
+            <dd>@(Model == null || string.IsNullOrWhiteSpace(Model.Email) ? "Not recorded" : Model.Email)</dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Role</dt>
+            <dd><span class="stamp stamp--reported">Admin</span></dd>
+        </dl>
+        <dl class="profile-field">
+            <dt>Admin ID</dt>
+            <dd>@(Model?.AdminId.ToString() ?? "Not recorded")</dd>
+        </dl>
+    </div>
+    <div class="profile-actions">
+        <a class="btn btn--secondary" href="/Role">Manage roles</a>
+        <a class="btn btn--ghost" href="/Map/AdminMap">Map view</a>
+    </div>
+</section>

@@ -238,8 +238,10 @@
   white-space: nowrap;
 }
 
-.role-table thead th a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .role-table thead th a:hover {
+    color: var(--ink);
+  }
 }
 
 .role-col--check {
@@ -425,15 +427,19 @@
   cursor: pointer;
 }
 
-.role-action:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .role-action:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
-.role-action.is-danger:hover {
-  border-color: var(--reported-border);
-  background: var(--reported-bg);
-  color: var(--reported);
+@media (hover: hover) and (pointer: fine) {
+  .role-action.is-danger:hover {
+    border-color: var(--reported-border);
+    background: var(--reported-bg);
+    color: var(--reported);
+  }
 }
 
 .role-action:focus-visible {
@@ -634,9 +640,11 @@
   cursor: pointer;
 }
 
-.role-modal__close:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .role-modal__close:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 .role-modal__body {
@@ -771,9 +779,11 @@
   cursor: pointer;
 }
 
-.role-selected-user__remove:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .role-selected-user__remove:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -861,9 +871,11 @@
   transform: translateY(-50%);
 }
 
-.people-password__toggle:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .people-password__toggle:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 .people-password__toggle:focus-visible {
@@ -919,8 +931,10 @@
   pointer-events: none;
 }
 
-.dept-radio-card:hover {
-  background: var(--paper-deep);
+@media (hover: hover) and (pointer: fine) {
+  .dept-radio-card:hover {
+    background: var(--paper-deep);
+  }
 }
 
 .dept-radio-card.is-selected {

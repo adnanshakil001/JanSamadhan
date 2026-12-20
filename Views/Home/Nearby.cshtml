@@ -66,11 +66,12 @@
             </div>
 
             <div class="nearby-stream__list" id="nearbyList" aria-live="polite">
-                <div class="nearby-empty">
-                    <p class="nearby-empty__kicker">Area scan</p>
-                    <p class="nearby-empty__title">Scanning area&hellip;</p>
-                    <p class="nearby-empty__text">Detecting cases within one kilometre.</p>
+                <div class="nearby-skeleton" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
                 </div>
+                <span class="visually-hidden">Scanning the area for nearby cases.</span>
             </div>
         </aside>
     </div>

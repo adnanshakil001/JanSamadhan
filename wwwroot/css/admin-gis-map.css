@@ -79,8 +79,7 @@ body.app-legacy-body {
   overflow: hidden;
 }
 
-.gis-map .leaflet-bar a,
-.gis-map .leaflet-bar a:hover {
+.gis-map .leaflet-bar a {
   width: 36px;
   height: 36px;
   line-height: 36px;
@@ -89,6 +88,19 @@ body.app-legacy-body {
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gis-map .leaflet-bar a:hover {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    border-bottom-color: var(--rule);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 16px;
+  }
 }
 
 /* Map / list switch ------------------------------------------------------- */
@@ -177,8 +189,10 @@ body.app-legacy-body {
   text-decoration: none;
 }
 
-.gis-panel__back:hover {
-  color: var(--vermilion);
+@media (hover: hover) and (pointer: fine) {
+  .gis-panel__back:hover {
+    color: var(--vermilion);
+  }
 }
 
 .gis-panel__title {

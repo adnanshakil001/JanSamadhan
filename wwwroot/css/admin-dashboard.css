@@ -539,8 +539,10 @@
   white-space: nowrap;
 }
 
-.ops-table thead th a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .ops-table thead th a:hover {
+    color: var(--ink);
+  }
 }
 
 .ops-table th,
@@ -631,9 +633,11 @@
   white-space: nowrap;
 }
 
-.ops-case-link:hover {
-  color: var(--vermilion);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .ops-case-link:hover {
+    color: var(--vermilion);
+    text-decoration: underline;
+  }
 }
 
 .ops-age {
@@ -667,8 +671,10 @@
   text-decoration: none;
 }
 
-.ops-open-link:hover {
-  color: var(--vermilion);
+@media (hover: hover) and (pointer: fine) {
+  .ops-open-link:hover {
+    color: var(--vermilion);
+  }
 }
 
 .ops-open-link i {
@@ -810,8 +816,8 @@
 }
 
 .ops-pager__links .is-disabled {
-  opacity: 0.45;
-  pointer-events: none;
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* Export dropdown on paper */
@@ -844,10 +850,16 @@
   text-align: center;
 }
 
-.ops-export__menu .dropdown-item:hover,
 .ops-export__menu .dropdown-item:focus {
   background: var(--paper-deep);
   color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ops-export__menu .dropdown-item:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 767.98px) {
@@ -945,21 +957,9 @@
   text-align: right;
 }
 
-.dept-closed {
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
 @media (max-width: 767.98px) {
   .dept-actions {
     gap: 4px;
-  }
-
-  .dept-open {
-    display: none;
   }
 
   .dept-action.btn {
@@ -1059,9 +1059,11 @@
   cursor: pointer;
 }
 
-.sheet-modal__close:hover {
-  background: var(--paper-deep);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .sheet-modal__close:hover {
+    background: var(--paper-deep);
+    color: var(--ink);
+  }
 }
 
 .sheet-modal__case {

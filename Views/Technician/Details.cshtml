@@ -1,4 +1,4 @@
-@model JanSamadhan.Models.Complaint
+﻿@model JanSamadhan.Models.Complaint
 @{
     ViewData["Title"] = $"Case #JS-{Model.ComplaintId} - JanSamadhan";
     ViewData["HideDefaultNav"] = true;
@@ -26,11 +26,11 @@
     var hasCitizenPhoto = !string.IsNullOrWhiteSpace(Model.PhotoPath);
     var beforePath = hasWorkPhoto ? workPhoto!.PhotoPath : (hasCitizenPhoto ? Model.PhotoPath! : string.Empty);
     var beforeCaption = hasWorkPhoto
-        ? $"On-site · {workPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
+        ? $"On-site Â· {workPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
         : (hasCitizenPhoto ? "Reported reference" : "No photo yet");
     var afterPath = hasFixedPhoto ? fixedPhoto!.PhotoPath : string.Empty;
     var afterCaption = hasFixedPhoto
-        ? $"Fixed · {fixedPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
+        ? $"Fixed Â· {fixedPhoto!.UploadedAt.ToLocalTime().ToString("d MMM, HH:mm", culture)}"
         : "Needed";
     var afterStamp = hasFixedPhoto ? "stamp--fixed" : "stamp--neutral";
 
@@ -72,7 +72,7 @@
      data-is-fixed="@(isFixed.ToString().ToLowerInvariant())">
     <header class="field-topbar">
         <div class="field-topbar__inner">
-            <a class="field-brand" href="/Technician/Dashboard" aria-label="JanSamadhan field record">
+            <a class="field-brand" href="/Technician/Dashboard" aria-label="JS Field record home">
                 <span class="field-brand__mark" aria-hidden="true">JS</span>
                 <span class="field-brand__text">Field record</span>
             </a>
@@ -426,7 +426,7 @@
                 afterStamp.className = 'stamp stamp--fixed';
                 afterStamp.textContent = 'After';
             }
-            if (afterCaption) { afterCaption.textContent = 'Fixed · just now'; }
+            if (afterCaption) { afterCaption.textContent = 'Fixed Â· just now'; }
             if (stagedNote) { stagedNote.classList.add('is-hidden'); }
 
             var captures = document.querySelectorAll('[data-capture]');
@@ -528,7 +528,7 @@
                         hasWork = true;
                         shell.setAttribute('data-has-work', 'true');
                         setImageVisible(beforeImg, beforeEmpty, URL.createObjectURL(file), 'Before repair photo');
-                        if (beforeCaption) { beforeCaption.textContent = 'On-site · just now'; }
+                        if (beforeCaption) { beforeCaption.textContent = 'On-site Â· just now'; }
 
                         var beforeCapture = document.getElementById('beforeCapture');
                         if (beforeCapture) { beforeCapture.hidden = true; }
@@ -559,7 +559,7 @@
                 stagedUrl = URL.createObjectURL(file);
 
                 setImageVisible(afterImg, afterEmpty, stagedUrl, 'After repair photo preview');
-                if (afterCaption) { afterCaption.textContent = 'Ready · not saved yet'; }
+                if (afterCaption) { afterCaption.textContent = 'Ready Â· not saved yet'; }
                 if (afterStamp) {
                     afterStamp.className = 'stamp stamp--neutral';
                     afterStamp.textContent = 'After';

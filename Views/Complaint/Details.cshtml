@@ -633,33 +633,39 @@
         <img id="caseLightboxImg" src="" alt="Full-resolution evidence" />
     </div>
     <div class="case-lightbox__foot">
-        <a id="caseLightboxLink" href="#" target="_blank" rel="noopener noreferrer">
+        <button type="button" id="caseLightboxOpen" class="case-lightbox__open">
             <span>Open original</span>
             <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
-        </a>
+        </button>
     </div>
 </dialog>
 
 @section Scripts {
 <script>
+    let lightboxUrl = '';
     function openLightbox(url, title) {
         if (!url) return;
         const dialog = document.getElementById('caseLightbox');
         const img = document.getElementById('caseLightboxImg');
-        const link = document.getElementById('caseLightboxLink');
         const heading = document.getElementById('caseLightboxTitle');
         if (!dialog || typeof dialog.showModal !== 'function') {
             window.open(url, '_blank', 'noopener');
             return;
         }
+        lightboxUrl = url;
         img.src = url;
         img.alt = title || 'Full-resolution evidence';
-        link.href = url;
         heading.textContent = title || 'Photo';
         dialog.showModal();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        const openOriginal = document.getElementById('caseLightboxOpen');
+        if (openOriginal) {
+            openOriginal.addEventListener('click', function () {
+                if (lightboxUrl) window.open(lightboxUrl, '_blank', 'noopener');
+            });
+        }
         const complaintId = @Model.ComplaintId;
 
         // Lightbox close handling

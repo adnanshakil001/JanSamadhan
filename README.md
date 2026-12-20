@@ -458,3 +458,26 @@ The public landing page (`/`) vendors **GSAP 3.13.0** core and ScrollTrigger loc
 - Loaded only by `Views/Shared/_LandingLayout.cshtml`, deferred and same-origin (`gsap.min.js` ? `ScrollTrigger.min.js` ? `theme.js` ? `landing.js`).
 - No other GSAP plugins, no extra files in `wwwroot/lib/gsap/`.
 - App pages (`_Layout.cshtml`) do not load GSAP or `landing.js`.
+
+---
+
+## Design direction — The Public Record
+
+The interface is styled as a printed municipal record: warm paper, dark ink, ruled ledgers, stamped status words, and a single vermilion accent. Instrument Serif carries headings, Instrument Sans carries body copy, and IBM Plex Mono carries case IDs, timestamps, and counts. Status is never colour alone, dark mode ("After Dark") uses a warm dark paper palette, and motion is limited to transform and opacity.
+
+## Phase 10 after screenshots
+
+Full-page captures of the landing page at `/` after the final polish pass:
+
+| Viewport | Screenshot |
+| --- | --- |
+| 1440 | [landing-1440.png](docs/screenshots/phase10/landing-1440.png) |
+| 1280 | [landing-1280.png](docs/screenshots/phase10/landing-1280.png) |
+| 1024 | [landing-1024.png](docs/screenshots/phase10/landing-1024.png) |
+| 768 | [landing-768.png](docs/screenshots/phase10/landing-768.png) |
+| 390 | [landing-390.png](docs/screenshots/phase10/landing-390.png) |
+| 320 | [landing-320.png](docs/screenshots/phase10/landing-320.png) |
+
+## Deferred production hardening
+
+The Phase 10 mobile Lighthouse target is met for performance (96+), accessibility (100), best practices (100), and SEO (100), with CLS below 0.03. Bringing mobile LCP reliably under 1.5s by splitting or minifying the render-blocking landing CSS is deferred to the final production hardening pass after feature development ends.
