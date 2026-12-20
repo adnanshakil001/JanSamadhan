@@ -478,6 +478,11 @@ Full-page captures of the landing page at `/` after the final polish pass:
 | 390 | [landing-390.png](docs/screenshots/phase10/landing-390.png) |
 | 320 | [landing-320.png](docs/screenshots/phase10/landing-320.png) |
 
-## Deferred production hardening
+## Production hardening
 
-The Phase 10 mobile Lighthouse target is met for performance (96+), accessibility (100), best practices (100), and SEO (100), with CLS below 0.03. Bringing mobile LCP reliably under 1.5s by splitting or minifying the render-blocking landing CSS is deferred to the final production hardening pass after feature development ends.
+The final hardening pass closed the previously deferred LCP work:
+
+- **Self-hosted fonts.** Instrument Serif (roman + italic), Instrument Sans (variable 400–600), and IBM Plex Mono (400/500) are served from `wwwroot/fonts/` as five latin WOFF2 files (~101 KB total) with `@font-face` rules in `tokens.css`. Both layouts preload the Serif and Sans files; the landing no longer contacts Google Fonts.
+- **Response compression.** `Program.cs` enables Brotli/Gzip response compression for HTML, CSS, JavaScript, and JSON. The landing's render-blocking CSS transfers at ~19 KB compressed instead of ~72 KB.
+- **Hero decode.** The above-the-fold hero wallpaper uses synchronous decoding so it paints as soon as it arrives.
+- **Lighthouse mobile on `/` (three consecutive runs):** Performance **100**, Accessibility **100**, Best Practices **100**, SEO **100**. FCP **0.9 s**, LCP **1.1 s**, CLS **0**, TBT **0–70 ms**.

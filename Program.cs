@@ -1,10 +1,20 @@
 using JanSamadhan.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using JanSamadhan.Services;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Compress HTML, CSS, JS and JSON responses (Brotli/Gzip) for faster
+// first paint and LCP on slow mobile connections.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
 
 // Add services to the container.
 builder.Services.AddControllersWithViews(options =>
@@ -51,6 +61,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+app.UseResponseCompression();
 app.UseStaticFiles();
 
 app.UseRouting();
