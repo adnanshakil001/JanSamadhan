@@ -6,6 +6,18 @@
 
 The platform connects **Citizens, Technicians, and Administrators** through a structured complaint lifecycle, enabling transparent issue reporting, location-based complaint discovery, technician assignment, resolution tracking, feedback, and performance monitoring.
 
+### Project at a Glance
+
+| | |
+| --- | --- |
+| **Stack** | ASP.NET Core 8 MVC · C# 12 · Entity Framework Core 8 · SQLite (default) / SQL Server · Razor · Leaflet.js · Bootstrap 5 |
+| **Roles** | Citizen, Technician, Department Manager, Administrator (claims-based RBAC) |
+| **Data model** | 11 entities — users, admins, complaints, departments, problem-type mappings, assignments, comments + attachments, technician proof photos, ratings, badges |
+| **Core flow** | File complaint with GPS + photo → auto-route to department → assign technician → before/after proof upload → citizen rating |
+| **Security** | PBKDF2-SHA256 (100k iterations) passwords · CSRF protection · cookie auth (`HttpOnly`, `Secure`, `SameSite=Lax`) · server-side ownership checks · GUID upload names |
+| **Landing performance** | Lighthouse mobile **100 / 100 / 100 / 100** (Performance / Accessibility / Best Practices / SEO); FCP 0.9 s, LCP 1.1 s, CLS 0 |
+| **Deployment** | Multi-stage .NET 8 Docker image with environment-injected secrets |
+
 ---
 
 ## 🎯 Problem Statement
@@ -87,36 +99,9 @@ This encourages faster and more efficient complaint resolution.
 
 ## 🔄 Complaint Lifecycle
 
-```text
-Citizen
-   │
-   ▼
-Create Complaint
-   │
-   ▼
-OPEN
-   │
-   ▼
-Help Desk / Department Review
-   │
-   ▼
-Technician Assignment
-   │
-   ▼
-IN PROGRESS
-   │
-   ▼
-Issue Resolution
-   │
-   ▼
-Resolution Photo Upload
-   │
-   ▼
-FIXED / RESOLVED
-   │
-   ▼
-Citizen Feedback & Rating
-```
+![JanSamadhan complaint lifecycle: citizen files a Pending complaint with photo and GPS, platform auto-routes it to a department, technician claims it as InProgress or staff assigns it, technician uploads before/after proof as Fixed, and the owner rates the resolution](docs/diagrams/jansamadhan-complaint-lifecycle.svg)
+
+Main path: a citizen files a geotagged complaint with a photo (`Pending`) → the problem type is auto-routed to a department → a technician claims it or a staff member assigns it (`InProgress`) → work-in-progress and fixed proof photos are uploaded (`Fixed`) → the owner rates the resolution.
 
 If an issue cannot be resolved, it can be **reassigned or escalated** for further action.
 
@@ -124,41 +109,11 @@ If an issue cannot be resolved, it can be **reassigned or escalated** for furthe
 
 ## 🏗️ System Architecture
 
-JanSamadhan follows a **multi-tier ASP.NET Core MVC architecture**.
+JanSamadhan follows a **multi-tier ASP.NET Core MVC architecture**. The diagram below shows the main request path: browser views call the ASP.NET Core pipeline, controllers enforce cookie-based roles and ownership checks, EF Core persists to SQLite, uploads land on disk, and the app layout pulls Leaflet tiles and CDN assets.
 
-```text
-┌─────────────────────────────────────────────┐
-│              PRESENTATION LAYER             │
-│                                             │
-│ Razor Views │ Bootstrap │ JavaScript        │
-│ Leaflet.js  │ OpenStreetMap                 │
-└──────────────────────┬──────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────┐
-│           APPLICATION / MVC LAYER           │
-│                                             │
-│ Controllers │ Business Services             │
-│ Authentication │ RBAC │ Gamification       │
-└──────────────────────┬──────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────┐
-│              DATA ACCESS LAYER              │
-│                                             │
-│ Entity Framework Core                       │
-│ ApplicationDbContext │ LINQ │ Migrations   │
-└──────────────────────┬──────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────┐
-│                DATABASE LAYER               │
-│                                             │
-│ SQLite (Default) / MS SQL Server            │
-│ Users │ Complaints │ Departments            │
-│ Assignments │ Comments │ Ratings            │
-└─────────────────────────────────────────────┘
-```
+![JanSamadhan system architecture: Razor views send form and AJAX requests to the ASP.NET Core pipeline, which routes to MVC controllers guarded by cookie authentication and RBAC; controllers call EF Core over SQLite, PasswordService, and GUID upload storage, while views load Leaflet tiles from OpenStreetMap and CDN assets](docs/diagrams/jansamadhan-architecture.svg)
+
+*Editable source: `.archify/architecture-jansamadhan-overview-20261220-214534/candidate.json`; interactive HTML: [`.archify/architecture-jansamadhan-overview-20261220-214534/jansamadhan-architecture.html`](.archify/architecture-jansamadhan-overview-20261220-214534/jansamadhan-architecture.html).*
 
 ---
 
@@ -244,7 +199,8 @@ JanSamadhan/
 │   ├── css/                          # Application styles
 │   └── uploads/                      # Upload directories (comments, technician)
 │
-├── Scripts/                          # Database seed scripts
+├── Scripts/                          # Database seed & admin-rotation / secret-scan scripts
+├── docs/                             # Screenshots and design evidence (see Documentation)
 ├── .dockerignore                      # Docker build exclusions
 ├── .gitignore                         # Git exclusions (credentials & temporary files)
 ├── Dockerfile                         # Production multi-stage .NET 8 Dockerfile
@@ -263,9 +219,10 @@ JanSamadhan/
 Make sure the following are installed:
 
 * [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-* Microsoft SQL Server or SQL Server LocalDB
 * Visual Studio 2022 or VS Code
 * Git
+* Docker Desktop *(optional, only for the container workflow)*
+* Microsoft SQL Server / LocalDB *(optional — the default configuration uses SQLite and needs no database server)*
 
 ### 1. Clone the Repository
 
@@ -283,9 +240,21 @@ dotnet restore
 dotnet run
 ```
 
-Open your browser at `http://localhost:5000` (or the port displayed in your terminal).
+Open your browser at `http://localhost:5000` (or the port displayed in your terminal). The SQLite database (`JanSamadhan.db`) and the schema are created automatically on first startup.
 
-> **Note for SQL Server**: If you prefer Microsoft SQL Server or LocalDB, update `DefaultConnection` in `appsettings.json` and enable `options.UseSqlServer(...)` in `Program.cs`.
+> **Note for SQL Server**: If you prefer Microsoft SQL Server or LocalDB, update `DefaultConnection` in `appsettings.json` and change `options.UseSqlite(...)` to `options.UseSqlServer(...)` in `Program.cs`.
+
+#### Administrator bootstrap
+
+No administrator account is hardcoded. On startup the app seeds the first admin (or keeps the single existing admin row in sync) from configuration, in this order of precedence:
+
+| Setting | Environment variable | `appsettings.json` key |
+| --- | --- | --- |
+| Admin email | `ADMIN_EMAIL` | `Admin:Email` |
+| Admin password | `ADMIN_PASSWORD` | `Admin:Password` |
+| Display name | `ADMIN_NAME` | `Admin:Name` |
+
+If both email and password are absent, no admin is created. For local development, set them with `dotnet user-secrets` or environment variables rather than editing a tracked file.
 
 ---
 
@@ -297,11 +266,22 @@ To build and run JanSamadhan as a self-contained container:
 # 1. Build the Docker image
 docker build -t jansamadhan .
 
-# 2. Run the container on port 8080 with persistent data volumes
-docker run -p 8080:8080 -v jansamadhan_data:/app/data -v jansamadhan_uploads:/app/wwwroot/uploads jansamadhan
+# 2. Run the container with a persistent data volume.
+#    The connection string must point inside the mounted volume; the default
+#    "Data Source=JanSamadhan.db" would resolve to /app/JanSamadhan.db instead.
+docker run -p 8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Production \
+  -e ConnectionStrings__DefaultConnection="Data Source=/app/data/JanSamadhan.db" \
+  -e ADMIN_EMAIL="admin@example.com" \
+  -e ADMIN_PASSWORD="<generate-a-long-random-password>" \
+  -v jansamadhan_data:/app/data \
+  -v jansamadhan_uploads:/app/wwwroot/uploads \
+  jansamadhan
 ```
 
 Visit `http://localhost:8080`.
+
+> **Important:** the container listens on plain HTTP `:8080` and currently does **not** enable forwarded-header processing. If you put it behind a TLS-terminating proxy or cloud router, add `UseForwardedHeaders` (see `SYSTEM_DESIGN.md`, Deployment & Operations) so the app can see the original `https` scheme. Until then, use it for local/demo runs only.
 
 ---
 
@@ -313,27 +293,59 @@ JanSamadhan includes a production-ready `Dockerfile` compatible with container-n
 2. In **Render** or **Railway**, create a new **Web Service** and connect this repository.
 3. Select **Docker** as the runtime.
 4. Set the following environment variables:
-   * `ASPNETCORE_ENVIRONMENT`: `Production`
-   * `ADMIN_EMAIL`: `your-admin-email@example.com`
-   * `ADMIN_PASSWORD`: `<generate-a-long-random-password>`
-5. (Recommended) Mount a persistent disk at `/app/data` to persist the SQLite database across restarts.
+
+   | Variable | Required | Purpose |
+   | --- | --- | --- |
+   | `ASPNETCORE_ENVIRONMENT` | Yes | `Production` |
+   | `ASPNETCORE_URLS` | Recommended | `http://+:8080` (already set in the Dockerfile; override only if the platform assigns a port) |
+   | `ConnectionStrings__DefaultConnection` | Yes | `Data Source=/app/data/JanSamadhan.db` |
+   | `ADMIN_EMAIL` | Yes (first deploy) | Seeds or syncs the administrator email |
+   | `ADMIN_PASSWORD` | Yes (first deploy) | Long random password; rotating it and redeploying updates the admin row |
+   | `ADMIN_NAME` | Optional | Display name for the administrator |
+
+5. Mount a persistent disk at `/app/data` so the SQLite database survives restarts and redeploys. Mount `/app/wwwroot/uploads` too if uploaded photos should persist.
+6. Terminate TLS at the platform edge and add forwarded-header support in `Program.cs` before exposing the app publicly.
+
+**Production checklist:** persist `/app/data` (database), persist `/app/wwwroot/uploads` (media), set a strong `ADMIN_PASSWORD`, serve over HTTPS at the edge, back up the database file, and be aware that the container currently runs as root and generates a fresh Data Protection key ring on each start (sessions do not survive restarts or scale across replicas).
 
 ---
 
 ## 🔐 Security & Hardening
 
-JanSamadhan implements comprehensive, production-grade security mechanisms:
+JanSamadhan implements the following security mechanisms (known gaps are listed below rather than hidden):
 
 * **Dual-Channel CSRF Protection:** Enforces server-side `AutoValidateAntiforgeryTokenAttribute` on all POST actions, HTML form verification tokens, and automatic `X-CSRF-TOKEN` header injection via `$.ajaxSetup` for all AJAX/`$.post` operations.
 * **Cryptographic Password Security:** Salted PBKDF2 key derivation using HMAC-SHA256 with **100,000 iterations** and 128-bit CSPRNG salts, verified via constant-time comparison to prevent timing attacks.
-* **Zero-Trust File Upload Validation:** Enforced across complaint, technician, and comment uploads with extension whitelisting (`.jpg`, `.png`, `.webp`, `.gif`, `.pdf`), MIME cross-validation, 15MB file-size limits, and pure GUID file renaming to prevent webshell and directory traversal attacks.
+* **File Upload Controls:** Extension allowlisting for complaint and technician photos (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`) and comment attachments (same plus `.pdf`), a 15 MB per-file limit, GUID-only stored filenames, and MIME cross-validation on comment attachments. Files are served as static content, so uploads cannot execute server-side. See [`SYSTEM_DESIGN.md` §7.1](./SYSTEM_DESIGN.md) for the threat model and accepted residual risks.
 * **Role-Based Access Control (RBAC):** Strict policy and route enforcement across Citizen (`User`), `Technician`, `DepartmentManager`, and `Admin` actors.
-* **Insecure Direct Object Reference (IDOR) Mitigation:** Server-side ownership validation and restricted state-machine transitions preventing unauthorized complaint manipulation.
+* **Insecure Direct Object Reference (IDOR) Mitigation:** Server-side ownership checks on complaint mutation paths (e.g. only the owner can rate a case). Complaint files and map data are intentionally readable by any authenticated user, so citizens can see that an issue has already been reported. Some comment endpoints still need assignment scoping (see below).
 * **Hardened Transport & Session Cookies:** Encrypted auth cookies configured with `HttpOnly = true`, `CookieSecurePolicy.Always`, `SameSite = SameSiteMode.Lax`, and 7-day sliding expiration.
 * **Spreadsheet Formula Injection Sanitization:** Cell escaping in CSV/Excel reporting pipelines to neutralize CWE-1236 attacks.
 * **Zero Hardcoded Secrets:** Runtime environment variable injection for production administrator initialization and rotation (`ADMIN_EMAIL`, `ADMIN_PASSWORD`: seeds an empty `Admins` table and syncs the sole existing admin row on startup; skipped if either is missing). A pre-commit hook and CI workflow scan for committed credentials; enable the hook locally with `git config core.hooksPath .githooks` (the same scan runs in CI via `Scripts/secret-scan.sh`).
 * **Admin Credential Rotation:** For a local disk DB, stop the app and run `python Scripts/rotate_admin.py --db <path-to-JanSamadhan.db>` to replace all admin rows with one new credential (password input hidden; existing rows backed up locally). On hosted platforms with a persistent disk, update `ADMIN_EMAIL`/`ADMIN_PASSWORD` in the host environment and redeploy; startup sync updates the sole admin row. Restart with a fresh Data Protection key ring to invalidate old sessions, and never commit the SQLite DB or uploads.
-* **SQL Injection Immunity:** 100% parameterized LINQ queries through Entity Framework Core 8.
+* **Parameterized Data Access:** All queries are compiled by Entity Framework Core into parameterized SQL; no raw SQL string concatenation is used in the application.
+
+### Known Limitations & Accepted Risks
+
+This is a portfolio/academic project, not a hardened municipal production system. The following are known and deliberately documented rather than silently ignored:
+
+| Area | Current behaviour | Impact |
+| --- | --- | --- |
+| **Authenticated visibility** | Any signed-in user can open any complaint file and read `/Map/MapData` | Intentional: citizens can confirm an issue is already reported. Do not put private citizen data on a case. |
+| **Comment visibility** | Internal notes use `VisibleToUser = false`, but technician/manager comment endpoints are not fully scoped to assigned complaints | Internal notes may be visible or writable outside the intended assignment. |
+| **Proof workflow** | Technician status changes are not strictly gated on a before/after photo pair | A case can be marked fixed without complete photographic proof. |
+| **Rate limiting** | No login, registration, comment, or upload throttling | Credential stuffing and upload/storage abuse are possible. |
+| **Password policy** | No minimum length/complexity enforced at registration | Weak user passwords are allowed. |
+| **Security headers** | No CSP, `X-Content-Type-Options`, `Referrer-Policy`, or frame-ancestors policy | XSS impact is higher; clickjacking is not explicitly blocked. |
+| **Host filtering** | `AllowedHosts` is `*` | Host-header/canonical-URL injection behind a proxy. |
+| **Third-party frontend assets** | App layout loads Bootstrap, jQuery, Leaflet, and Font Awesome from public CDNs without SRI | A compromised CDN could inject script. The landing page uses locally vendored assets. |
+| **Deployment/TLS** | Container runs HTTP on `:8080` as root, no forwarded headers, ephemeral Data Protection keys, SQLite path outside the documented volume | Needs hardening before public deployment. Details in `SYSTEM_DESIGN.md`. |
+| **Uploads** | Extension-based validation, no magic-byte check, no malware scan, no quota; files are public by URL | Script uploads cannot execute server-side, but malware hosting and abuse remain possible. |
+| **Database lifecycle** | `EnsureCreated()` + seed data, not EF Core migrations; SQLite is single-writer | Fine for a demo; schema changes and concurrent write load need a migration strategy. |
+| **Notifications / background jobs** | None; status changes are pull-only | Users must revisit the app to see updates. |
+| **Report export** | CSV export is real; “Excel” emits CSV and “PDF” emits printable HTML | Files open, but they are not true XLSX/PDF documents. |
+
+Dependency versions (EF Core 8.0.6 and its transitive packages) should be patched to the latest 8.0.x LTS release before any real deployment.
 
 ---
 
@@ -388,8 +400,10 @@ Administration
 
 Comprehensive architectural specifications and engineering documentation:
 
-* **System Design Blueprint:** Detailed architecture, data flow diagrams, geospatial math, and interview Q&A in [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md).
+* **System Design Blueprint:** [`SYSTEM_DESIGN.md`](./SYSTEM_DESIGN.md) — architecture, request pipeline, ERD and cascade rules, geospatial math, security model, accepted risks, deployment & operations runbook, and a technical interview Q&A bank. The file is intentionally git-ignored (see `.gitignore`), so it ships with the working copy rather than the public repository.
 * **Requirement Analysis Specification:** Full requirements specification available in [`Requirement_Analysis_v2.pdf`](./Requirement_Analysis_v2.pdf).
+* **Architecture & Lifecycle Diagrams:** Static SVGs under [`docs/diagrams/`](./docs/diagrams) and interactive HTML sources under `.archify/`.
+* **UI Screenshots:** Before/after landing-page captures under [`docs/screenshots/phase10/`](./docs/screenshots/phase10).
 
 ---
 
@@ -442,47 +456,3 @@ If you find this project useful or interesting, consider giving the repository a
 
 ---
 
-**JanSamadhan — Making civic issue reporting transparent, accountable, and accessible. 🇮🇳**
-
----
-
-## Frontend third-party assets (landing only)
-
-The public landing page (`/`) vendors **GSAP 3.13.0** core and ScrollTrigger locally; it does not use a CDN, npm, or a build step.
-
-| File | Version | Source | License |
-| --- | --- | --- | --- |
-| `wwwroot/lib/gsap/gsap.min.js` | 3.13.0 | cdnjs `ajax/libs/gsap/3.13.0/gsap.min.js` (official GSAP release) | GSAP Standard License ? see the notice at the top of the file / gsap.com |
-| `wwwroot/lib/gsap/ScrollTrigger.min.js` | 3.13.0 | cdnjs `ajax/libs/gsap/3.13.0/ScrollTrigger.min.js` | GSAP Standard License |
-
-- Loaded only by `Views/Shared/_LandingLayout.cshtml`, deferred and same-origin (`gsap.min.js` ? `ScrollTrigger.min.js` ? `theme.js` ? `landing.js`).
-- No other GSAP plugins, no extra files in `wwwroot/lib/gsap/`.
-- App pages (`_Layout.cshtml`) do not load GSAP or `landing.js`.
-
----
-
-## Design direction — The Public Record
-
-The interface is styled as a printed municipal record: warm paper, dark ink, ruled ledgers, stamped status words, and a single vermilion accent. Instrument Serif carries headings, Instrument Sans carries body copy, and IBM Plex Mono carries case IDs, timestamps, and counts. Status is never colour alone, dark mode ("After Dark") uses a warm dark paper palette, and motion is limited to transform and opacity.
-
-## Phase 10 after screenshots
-
-Full-page captures of the landing page at `/` after the final polish pass:
-
-| Viewport | Screenshot |
-| --- | --- |
-| 1440 | [landing-1440.png](docs/screenshots/phase10/landing-1440.png) |
-| 1280 | [landing-1280.png](docs/screenshots/phase10/landing-1280.png) |
-| 1024 | [landing-1024.png](docs/screenshots/phase10/landing-1024.png) |
-| 768 | [landing-768.png](docs/screenshots/phase10/landing-768.png) |
-| 390 | [landing-390.png](docs/screenshots/phase10/landing-390.png) |
-| 320 | [landing-320.png](docs/screenshots/phase10/landing-320.png) |
-
-## Production hardening
-
-The final hardening pass closed the previously deferred LCP work:
-
-- **Self-hosted fonts.** Instrument Serif (roman + italic), Instrument Sans (variable 400–600), and IBM Plex Mono (400/500) are served from `wwwroot/fonts/` as five latin WOFF2 files (~101 KB total) with `@font-face` rules in `tokens.css`. Both layouts preload the Serif and Sans files; the landing no longer contacts Google Fonts.
-- **Response compression.** `Program.cs` enables Brotli/Gzip response compression for HTML, CSS, JavaScript, and JSON. The landing's render-blocking CSS transfers at ~19 KB compressed instead of ~72 KB.
-- **Hero decode.** The above-the-fold hero wallpaper uses synchronous decoding so it paints as soon as it arrives.
-- **Lighthouse mobile on `/` (three consecutive runs):** Performance **100**, Accessibility **100**, Best Practices **100**, SEO **100**. FCP **0.9 s**, LCP **1.1 s**, CLS **0**, TBT **0–70 ms**.

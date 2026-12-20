@@ -769,6 +769,10 @@ footer h2 {
 /* --------------------------------------------------------------------------
    Case lifecycle — 01 (GSAP moment 2: scroll-scrubbed line)
    -------------------------------------------------------------------------- */
+.lifecycle {
+  position: relative;
+}
+
 .lifecycle__steps {
   position: relative;
   display: grid;
